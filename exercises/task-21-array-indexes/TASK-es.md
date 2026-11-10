@@ -21,16 +21,16 @@ String[] fruits = {"Apple", "Banana", "Cherry"};
 Error típico: creer que el primero es `[1]`. En Java es `[0]`.
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-1. Crea String[] `days` con 5 nombres cortos de día (práctica de la Tarea 19).
-2. Crea String `firstDay` del índice 0 (nuevo — mira la tabla).
-3. Crea String `thirdDay` del índice 2.
-4. Crea String `lastDay` del último índice.
-5. Crea int[] `points` con 3 números (práctica de la Tarea 20).
-6. Crea int `middle` del índice 1 de `points`.
+1. Crea String[] `dias` con 5 nombres cortos de día (práctica de la Tarea 19).
+2. Crea String `primerDia` del índice 0 (nuevo — mira la tabla).
+3. Crea String `tercerDia` del índice 2.
+4. Crea String `ultimoDia` del último índice.
+5. Crea int[] `puntos` con 3 números (práctica de la Tarea 20).
+6. Crea int `medio` del índice 1 de `puntos`.
 
 ## Listo cuando
 Puedas decir en voz alta: "el índice 0 es el primer elemento".
@@ -51,5 +51,5 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 cd student-tasks\task-21-array-indexes
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

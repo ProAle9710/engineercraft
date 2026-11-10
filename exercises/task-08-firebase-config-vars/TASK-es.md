@@ -9,23 +9,23 @@ No necesitas una cuenta real de Firebase.
 ## Ejemplos de sintaxis
 
 ```java
-String apiKey = "DEMO_API_KEY_123";
-boolean isDemoMode = true;
+String claveApi = "DEMO_API_KEY_123";
+boolean esModoDemo = true;
 ```
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
 Escribe cada variable tú (práctica de String y boolean).
 
-1. Crea String `apiKey` con el texto DEMO_API_KEY_123.
-2. Crea String `authDomain` con demo-project.firebaseapp.com.
-3. Crea String `projectId` con demo-project.
-4. Crea String `storageBucket` con demo-project.appspot.com.
-5. Crea String `appId` con 1:000000:web:abcdef.
-6. Crea boolean `isDemoMode` en true.
+1. Crea String `claveApi` con el texto DEMO_API_KEY_123.
+2. Crea String `dominioAuth` con demo-project.firebaseapp.com.
+3. Crea String `idProyecto` con demo-project.
+4. Crea String `almacenamientoBucket` con demo-project.appspot.com.
+5. Crea String `idApp` con 1:000000:web:abcdef.
+6. Crea boolean `esModoDemo` en true.
 
 ## Nota de seguridad
 En clase solo usamos valores **demo / falsos**.
@@ -49,5 +49,5 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 cd student-tasks\task-08-firebase-config-vars
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

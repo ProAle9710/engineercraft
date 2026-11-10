@@ -39,6 +39,10 @@ impl CodeLang {
         format!("{}:{exercise_id}", self.id())
     }
 
+    pub fn localized_draft_key(self, ui: crate::i18n::Lang, exercise_id: &str) -> String {
+        format!("{}:{}:{exercise_id}", self.id(), ui.as_saved())
+    }
+
     pub fn todo_hint(self, ui: crate::i18n::Lang) -> &'static str {
         match (self, ui) {
             (Self::Python, crate::i18n::Lang::Es) => {

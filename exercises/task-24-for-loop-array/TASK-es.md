@@ -8,7 +8,7 @@ Vas a usar `for` y `while` para repetir trabajo en vez de copiar las mismas lín
 
 ## ¿Por qué un ciclo?
 
-Si un arreglo tiene muchos elementos, escribir `names[0]`, `names[1]`, `names[2]`... a mano es lento y fácil de equivocarse.
+Si un arreglo tiene muchos elementos, escribir `nombres[0]`, `nombres[1]`, `nombres[2]`... a mano es lento y fácil de equivocarse.
 Un ciclo repite la misma idea para cada índice.
 
 ---
@@ -20,8 +20,8 @@ Usa `for` cuando ya conoces el número de repeticiones: **el length del arreglo*
 ### Patrón para memorizar
 
 ```java
-for (int i = 0; i < names.length; i++) {
-    System.out.println(names[i]);
+for (int i = 0; i < nombres.length; i++) {
+    System.out.println(nombres[i]);
 }
 ```
 
@@ -30,7 +30,7 @@ Los paréntesis tienen **tres partes**, separadas por `;`:
 | Parte | Ejemplo | Significado |
 |-------|---------|-------------|
 | inicio | `int i = 0` | crea el contador; empieza en el primer índice |
-| condición | `i < names.length` | sigue **mientras esto sea true** |
+| condición | `i < nombres.length` | sigue **mientras esto sea true** |
 | paso | `i++` | después de cada vuelta, pasa al siguiente índice (`i = i + 1`) |
 
 Dentro de `{ }` escribes qué hacer **una vez por índice**.
@@ -52,8 +52,8 @@ Tú creas el contador **antes** y lo mueves **dentro** del ciclo.
 
 ```java
 int i = 0;
-while (i < names.length) {
-    System.out.println(names[i]);
+while (i < nombres.length) {
+    System.out.println(nombres[i]);
     i++;
 }
 ```
@@ -70,19 +70,19 @@ Si olvidas `i++` dentro del `while`, la condición nunca se vuelve false. Eso es
 
 - No siempre sabes el conteo de antemano
 - Ideas: seguir preguntando hasta que la contraseña sea correcta; seguir sumando mientras el total sea menor que 100
-- La condición de parada puede ser cualquier boolean, no solo `i < length`
+- La condición de parada puede ser cualquier boolean, no solo `i < longitud`
 
 Ejemplo pequeño (no es un arreglo):
 
 ```java
-int lives = 3;
-while (lives > 0) {
+int vidas = 3;
+while (vidas > 0) {
     // jugar
-    lives = lives - 1;
+    vidas = vidas - 1;
 }
 ```
 
-Aquí ciclas **hasta que lives sea 0**. `while` encaja mejor con esa historia.
+Aquí ciclas **hasta que vidas sea 0**. `while` encaja mejor con esa historia.
 
 ---
 
@@ -92,14 +92,14 @@ Estos dos programas hacen **lo mismo**:
 
 ```java
 // for — elección típica para arreglos
-for (int i = 0; i < nums.length; i++) {
-    System.out.println(nums[i]);
+for (int i = 0; i < numeros.longitud; i++) {
+    System.out.println(numeros[i]);
 }
 
 // while — también correcto, pero tú manejas i
 int i = 0;
-while (i < nums.length) {
-    System.out.println(nums[i]);
+while (i < numeros.longitud) {
+    System.out.println(numeros[i]);
     i++;
 }
 ```
@@ -124,11 +124,11 @@ Ya lo viste arriba. Funciona. Solo manejas `i` tú.
 
 ### Cuenta regresiva con `for` (no es lo usual, sigue siendo correcto)
 
-`while (lives > 0)` encaja con la historia. Pero este `for` hace lo mismo:
+`while (vidas > 0)` encaja con la historia. Pero este `for` hace lo mismo:
 
 ```java
-for (int lives = 3; lives > 0; lives = lives - 1) {
-    System.out.println(lives);
+for (int vidas = 3; vidas > 0; vidas = vidas - 1) {
+    System.out.println(vidas);
 }
 ```
 
@@ -137,7 +137,7 @@ Mismo resultado: 3, luego 2, luego 1. No está "mal". Solo es menos natural que 
 ### Buscar con `for` (también correcto)
 
 Puedes recorrer todo el arreglo con `for` aunque ya hayas encontrado el valor.
-También puedes usar `while` y parar antes (`while (!found && i < names.length)`).
+También puedes usar `while` y parar antes (`while (!encontrado && i < nombres.length)`).
 Las dos son válidas.
 
 **Regla de clase:** elige el ciclo más fácil de leer. Si el profesor pide `for` o `while`, es para practicar, no porque el otro sea ilegal.
@@ -151,34 +151,34 @@ Las dos son válidas.
 | Visitar cada índice de un arreglo | `for` | inicio, condición e `i++` juntos |
 | Sabes el número exacto de repeticiones | `for` | el encabezado muestra el plan |
 | Repetir hasta que algo sea false | `while` | la condición es la historia |
-| Puedes parar a mitad (búsqueda) | cualquiera; `while` es natural | puedes ciclar mientras `!found` |
+| Puedes parar a mitad (búsqueda) | cualquiera; `while` es natural | puedes ciclar mientras `!encontrado` |
 
 Los dos necesitan una condición **boolean**. Los dos pueden ciclar para siempre si la condición nunca se vuelve false.
 
 ---
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
-**Abre `Starter.java` primero.** Arriba hay 4 bloques **EXAMPLE** que ya compilan y se ejecutan:
+**Abre `Starter-es.java` primero.** Arriba hay 4 bloques **EXAMPLE** que ya compilan y se ejecutan:
 1. `for` sobre un arreglo
 2. el **mismo** recorrido con `while`
-3. `while` hasta que lives sea 0
+3. `while` hasta que vidas sea 0
 4. la **misma** cuenta regresiva con `for` (no típico, igual correcto)
 
 Ejecuta el archivo una vez antes de escribir tus TODO para ver los ejemplos impresos.
 
 ## Pasos
 
-1. Crea String[] `cities` con 3 ciudades (práctica).
+1. Crea String[] `ciudades` con 3 ciudades (práctica).
 2. Usa un **`for`** para imprimir cada ciudad.
-3. Crea int[] `nums` con 4 números pares.
+3. Crea int[] `numeros` con 4 números pares.
 4. Imprime cada número con un **`while`** (debes escribir `int i`, `while`, print e `i++`).
-5. Crea int `lives` en 3.
+5. Crea int `vidas` en 3.
 6. Usa un **`while`**: mientras lives > 0, imprime lives y resta 1.
    Este es el caso típico "hasta que cambia una condición".
 7. Haz **la misma cuenta regresiva** con un **`for`** (no típico, pero correcto — sección 4).
-   Usa otro nombre de variable, por ejemplo `livesFor`.
+   Usa otro nombre de variable, por ejemplo `vidasFor`.
 
 ## Listo cuando
 - Las ciudades se imprimen con `for`
@@ -201,5 +201,5 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 cd student-tasks\task-24-for-loop-array
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

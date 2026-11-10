@@ -8,22 +8,22 @@ En un solo archivo, crear variables de distintos tipos con sintaxis correcta de 
 ## Recuerda
 | Tipo | Ejemplo |
 |------|---------|
-| String | `String username = "Maria";` |
-| int | `int level = 20;` |
-| boolean | `boolean isPremium = true;` |
+| String | `String nombreUsuario = "Maria";` |
+| int | `int nivel = 20;` |
+| boolean | `boolean esPremium = true;` |
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
 **No** copies una línea completa de la tabla. Escríbela tú.
 
-1. Crea un String llamado `username`.
-2. Crea un int llamado `level`.
-3. Crea un int llamado `score`.
-4. Crea un boolean llamado `isPremium`.
-5. Crea un String llamado `country`.
+1. Crea un String llamado `nombreUsuario`.
+2. Crea un int llamado `nivel`.
+3. Crea un int llamado `puntaje`.
+4. Crea un boolean llamado `esPremium`.
+5. Crea un String llamado `pais`.
 
 ## Comprobación
 Para cada valor pregúntate: *¿es texto (String), un entero (int) o true/false (boolean)?*
@@ -50,7 +50,7 @@ cd student-tasks\task-04-mix-variable-types
 ### 3) Compila
 
 ```bash
-javac Starter.java
+javac Starter-es.java
 ```
 
 ### 4) Ejecuta
@@ -60,4 +60,4 @@ java Starter
 ```
 
 - Correcto: `java Starter`
-- Incorrecto: `java Starter.java`
+- Incorrecto: `java Starter-es.java`

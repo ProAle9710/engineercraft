@@ -13,15 +13,15 @@ Comparar dos números y guardar el resultado en un boolean.
 | `==` | igual a | `4 == 4` → `true` |
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-1. Crea int `myScore`.
-2. Crea int `highScore`.
-3. Crea boolean `isNewRecord` usando `>` (nuevo — mira la tabla).
-4. Crea boolean `isExactMatch` usando `==`.
-5. Asigna String `resultMessage` con if/else:
+1. Crea int `miPuntaje`.
+2. Crea int `puntajeAlto`.
+3. Crea boolean `esNuevoRecord` usando `>` (nuevo — mira la tabla).
+4. Crea boolean `esCoincidenciaExacta` usando `==`.
+5. Asigna String `mensajeResultado` con if/else:
    - Récord nuevo → New record!
    - Si no → Keep practicing
 
@@ -44,5 +44,5 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 cd student-tasks\task-07-compare-values
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

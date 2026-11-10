@@ -8,25 +8,25 @@ Usar un boolean para elegir qué mensaje mostrar.
 ## Idea
 
 ```java
-if (isRaining) {
-    advice = "Take an umbrella";
+if (estaLloviendo) {
+    consejo = "Take an umbrella";
 } else {
-    advice = "Enjoy the sun";
+    consejo = "Enjoy the sun";
 }
 ```
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-1. Crea boolean `isRaining`.
-2. Crea String `advice` (empieza vacío).
-3. Dentro del `if / else`, asigna `advice` correctamente.
+1. Crea boolean `estaLloviendo`.
+2. Crea String `consejo` (empieza vacío).
+3. Dentro del `if / else`, asigna `consejo` correctamente.
 
 ## Listo cuando
-- Si `isRaining` es `true`, advice es `"Take an umbrella"`.
-- Si `isRaining` es `false`, advice es `"Enjoy the sun"`.
+- Si `estaLloviendo` es `true`, consejo es `"Take an umbrella"`.
+- Si `estaLloviendo` es `false`, consejo es `"Enjoy the sun"`.
 
 ## Cómo ejecutar
 
@@ -47,7 +47,7 @@ cd student-tasks\task-06-simple-logic
 ### 3) Compila
 
 ```bash
-javac Starter.java
+javac Starter-es.java
 ```
 
 ### 4) Ejecuta
@@ -57,4 +57,4 @@ java Starter
 ```
 
 - Correcto: `java Starter`
-- Incorrecto: `java Starter.java`
+- Incorrecto: `java Starter-es.java`

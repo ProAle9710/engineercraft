@@ -15,8 +15,8 @@ String line = "Product: " + "Pen" + " - price: " + 5;
 También puedes ir creciendo un String:
 
 ```java
-String report = "";
-report = report + "Line 1\n";
+String reporte = "";
+reporte = reporte + "Line 1\n";
 ```
 
 (`\n` es una línea nueva.)
@@ -24,7 +24,7 @@ report = report + "Line 1\n";
 ## Recordatorio de ternario
 
 ```java
-String msg = canBuyAll ? "You can buy everything" : "Not enough money";
+String msg = puedeComprarTodo ? "You can buy everything" : "Not enough money";
 ```
 
 ## Elección de ciclo
@@ -34,21 +34,21 @@ Sumar con `while` también es correcto.
 Esta tarea usa **los dos**.
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-1. Crea String[] `products` con 3 nombres.
-2. Crea int[] `prices` con 3 precios (mismo orden).
-3. Crea String `catalog` vacío.
+1. Crea String[] `productos` con 3 nombres.
+2. Crea int[] `precios` con 3 precios (mismo orden).
+3. Crea String `catalogo` vacío.
 4. Usa un **`for`** para ir concatenando el catálogo.
 5. Crea int `total` en 0 y suma los precios con un **`while`**.
-6. Crea boolean `canBuyAll` (total a lo sumo 50).
-7. Crea String `checkoutMessage` con un ternario.
-8. Crea un String largo `fullReport` (catálogo + total + mensaje).
+6. Crea boolean `puedeComprarTodo` (total a lo sumo 50).
+7. Crea String `mensajePago` con un ternario.
+8. Crea un String largo `reporteCompleto` (catálogo + total + mensaje).
 
 ## Listo cuando
-`fullReport` sea un String largo. Con los precios 5, 20, 3 el total es `28`.
+`reporteCompleto` sea un String largo. Con los precios 5, 20, 3 el total es `28`.
 
 ## Cómo ejecutar
 
@@ -66,5 +66,5 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 cd student-tasks\task-30-mini-array-shop
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

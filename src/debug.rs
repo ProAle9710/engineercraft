@@ -69,96 +69,197 @@ fn session(
         }
     };
 
-    let mut jdb = spawn_jdb(port)?;
-    let out_rx = jdb.out_rx;
-    let mut stdin = jdb.stdin;
+    let bridge_dir = prepare_bridge()?;
+    let mut bridge = spawn_bridge(&bridge_dir, port)?;
+    let out_rx = bridge.out_rx;
+    let mut stdin = bridge.stdin;
 
-    let ready = wait_contains(&out_rx, &["Initializing jdb", "VM Started"], Duration::from_secs(8))?;
-    if ready.contains("Fatal error") || ready.contains("Unable to attach") {
-        shutdown(&mut stdin, &mut jdb.child, &mut dbg.java);
-        return Err(format!("jdb no se conectó:\n{}", ready.trim()));
-    }
-
-    send(&mut stdin, "stop in Starter.main")?;
-    let _ = wait_contains(
-        &out_rx,
-        &["Set breakpoint", "Deferring breakpoint"],
-        Duration::from_secs(5),
-    )?;
-    thread::sleep(Duration::from_millis(120));
-    send(&mut stdin, "resume")?;
-    let hit = wait_pause(&out_rx, Duration::from_secs(10))?;
-    if hit.contains("The application exited") {
+    let first = read_block(&out_rx, Duration::from_secs(20))?;
+    if first.iter().any(|l| l == "EXITED") {
         let _ = ev_tx.send(Event::Ended {
             output: drain_program(&dbg.prog_rx),
         });
-        shutdown(&mut stdin, &mut jdb.child, &mut dbg.java);
+        shutdown(&mut stdin, &mut bridge.child, &mut dbg.java);
         return Ok(());
     }
+    if let Some(err) = first.iter().find(|l| l.starts_with("ERR ")) {
+        shutdown(&mut stdin, &mut bridge.child, &mut dbg.java);
+        return Err(err.trim_start_matches("ERR ").to_string());
+    }
 
-    let at = parse_line(&hit).unwrap_or(prefix_newlines + 1);
-    let names = crate::complete::declared_before(source, at);
-    let locals = fetch_watch(&mut stdin, &out_rx, &names);
-    let mut prev_full = emit_pause(&hit, locals, prefix_newlines, None, ev_tx);
+    let (full, locals) = parse_block(&first);
+    let mut prev_full = Some(full);
+    send_pause(full, locals, prefix_newlines, None, ev_tx);
 
     loop {
         match cmd_rx.recv_timeout(Duration::from_millis(150)) {
             Ok(Cmd::Stop) => {
-                shutdown(&mut stdin, &mut jdb.child, &mut dbg.java);
+                shutdown(&mut stdin, &mut bridge.child, &mut dbg.java);
                 return Ok(());
             }
             Ok(Cmd::Step) => {
-                send(&mut stdin, "next")?;
-                let step = wait_pause(&out_rx, Duration::from_secs(8))?;
-                if step.contains("The application exited") {
+                if let Err(e) = send(&mut stdin, "step") {
+                    let mut extra = String::new();
+                    while let Ok(c) = out_rx.recv_timeout(Duration::from_millis(60)) {
+                        extra.push_str(&c);
+                    }
+                    eprintln!("[dbg] send fallo: {e} | cola: {extra}");
                     let _ = ev_tx.send(Event::Ended {
                         output: drain_program(&dbg.prog_rx),
                     });
-                    shutdown(&mut stdin, &mut jdb.child, &mut dbg.java);
+                    shutdown(&mut stdin, &mut bridge.child, &mut dbg.java);
                     return Ok(());
                 }
-                thread::sleep(Duration::from_millis(40));
-                let at = parse_line(&step).unwrap_or(prefix_newlines + 1);
-                let names = crate::complete::declared_before(source, at);
-                let locals = fetch_watch(&mut stdin, &out_rx, &names);
-                prev_full = emit_pause(&step, locals, prefix_newlines, prev_full, ev_tx);
+                let block = read_block(&out_rx, Duration::from_secs(8))?;
+                if block.iter().any(|l| l == "EXITED") {
+                    let _ = ev_tx.send(Event::Ended {
+                        output: drain_program(&dbg.prog_rx),
+                    });
+                    shutdown(&mut stdin, &mut bridge.child, &mut dbg.java);
+                    return Ok(());
+                }
+                if let Some(err) = block.iter().find(|l| l.starts_with("ERR ")) {
+                    shutdown(&mut stdin, &mut bridge.child, &mut dbg.java);
+                    return Err(err.trim_start_matches("ERR ").to_string());
+                }
+                let (full, locals) = parse_block(&block);
+                send_pause(full, locals, prefix_newlines, prev_full, ev_tx);
+                prev_full = Some(full);
             }
             Err(RecvTimeoutError::Timeout) => {
-                if let Ok(Some(status)) = dbg.java.try_wait() {
-                    if !status.success() {
-                        let _ = ev_tx.send(Event::Ended {
-                            output: drain_program(&dbg.prog_rx),
-                        });
-                    } else {
-                        let _ = ev_tx.send(Event::Ended {
-                            output: drain_program(&dbg.prog_rx),
-                        });
-                    }
-                    let _ = jdb.child.kill();
+                if let Ok(Some(_status)) = dbg.java.try_wait() {
+                    let _ = ev_tx.send(Event::Ended {
+                        output: drain_program(&dbg.prog_rx),
+                    });
+                    let _ = bridge.child.kill();
                     return Ok(());
                 }
             }
             Err(RecvTimeoutError::Disconnected) => {
-                shutdown(&mut stdin, &mut jdb.child, &mut dbg.java);
+                shutdown(&mut stdin, &mut bridge.child, &mut dbg.java);
                 return Ok(());
             }
         }
     }
 }
 
-fn map_line(full: usize, prefix_newlines: usize) -> usize {
-    full.saturating_sub(prefix_newlines).max(1)
+fn prepare_bridge() -> Result<PathBuf, String> {
+    let cache = dirs::data_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("engineercraft")
+        .join("dbgc");
+    std::fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
+    let src_path = cache.join("DebugBridge.java");
+    let stamp = cache.join("stamp");
+    let fresh = std::fs::read_to_string(&stamp).ok().as_deref() == Some(BRIDGE_SRC)
+        && cache.join("DebugBridge.class").is_file();
+    if !fresh {
+        std::fs::write(&src_path, BRIDGE_SRC)
+            .map_err(|e| format!("No pude escribir DebugBridge.java: {e}"))?;
+        let out = runner::command("javac")
+            .current_dir(&cache)
+            .args(["-encoding", "UTF-8", "DebugBridge.java"])
+            .output()
+            .map_err(|e| format!("No pude lanzar javac para el bridge: {e}"))?;
+        if !out.status.success() {
+            return Err(format!(
+                "No pude compilar el depurador:\n{}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ));
+        }
+        let _ = std::fs::write(&stamp, BRIDGE_SRC);
+    }
+    Ok(cache)
 }
 
-fn emit_pause(
-    blob: &str,
-    locals: Vec<(String, String)>,
-    prefix_newlines: usize,
-    prev_full: Option<usize>,
-    ev_tx: &Sender<Event>,
-) -> Option<usize> {
-    let full = parse_line(blob).unwrap_or(prefix_newlines + 1);
-    send_pause(full, locals, prefix_newlines, prev_full, ev_tx)
+struct Bridge {
+    child: Child,
+    stdin: ChildStdin,
+    out_rx: Receiver<String>,
+}
+
+fn spawn_bridge(dir: &PathBuf, port: u16) -> Result<Bridge, String> {
+    let mut cmd = runner::command("java");
+    cmd.current_dir(dir)
+        .args(["-cp", ".", "DebugBridge", &port.to_string()])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    hide_window(&mut cmd);
+    let mut child = cmd.spawn().map_err(|e| format!("No pude abrir el bridge JDI: {e}"))?;
+    let stdin = child.stdin.take().ok_or("bridge sin stdin")?;
+    let (tx, rx) = mpsc::channel();
+    if let Some(out) = child.stdout.take() {
+        let tx2 = tx.clone();
+        thread::spawn(move || pump(out, None, tx2));
+    }
+    if let Some(err) = child.stderr.take() {
+        let dir2 = dir.clone();
+        thread::spawn(move || {
+            let mut buf = [0u8; 4096];
+            let mut rd = err;
+            let mut all = String::new();
+            loop {
+                match rd.read(&mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => all.push_str(&String::from_utf8_lossy(&buf[..n])),
+                }
+            }
+            let _ = std::fs::write(dir2.join("bridge.err"), all);
+        });
+    }
+    Ok(Bridge {
+        child,
+        stdin,
+        out_rx: rx,
+    })
+}
+
+fn read_block(rx: &Receiver<String>, timeout: Duration) -> Result<Vec<String>, String> {
+    let mut acc = String::new();
+    let start = Instant::now();
+    while start.elapsed() < timeout {
+        match rx.recv_timeout(Duration::from_millis(80)) {
+            Ok(chunk) => {
+                acc.push_str(&chunk);
+                if acc.lines().any(|l| l == "END" || l == "EXITED" || l.starts_with("ERR ")) {
+                    return Ok(acc.lines().map(|l| l.to_string()).collect());
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => {
+                if acc.is_empty() {
+                    return Err("El depurador se cerró antes de responder.".into());
+                }
+                return Ok(acc.lines().map(|l| l.to_string()).collect());
+            }
+        }
+    }
+    Err(format!(
+        "El depurador no respondió a tiempo.\n{}",
+        acc.trim()
+    ))
+}
+
+fn parse_block(lines: &[String]) -> (usize, Vec<(String, String)>) {
+    let mut line = 1usize;
+    let mut locals = Vec::new();
+    for l in lines {
+        if let Some(rest) = l.strip_prefix("PAUSE ") {
+            line = rest.trim().parse().unwrap_or(1);
+        } else if let Some(rest) = l.strip_prefix("LOCAL\t") {
+            if let Some((k, v)) = rest.split_once('\t') {
+                locals.push((k.to_string(), v.to_string()));
+            }
+        }
+    }
+    (line, locals)
+}
+
+const BRIDGE_SRC: &str = include_str!("DebugBridge.java");
+
+fn map_line(full: usize, prefix_newlines: usize) -> usize {
+    full.saturating_sub(prefix_newlines).max(1)
 }
 
 fn send_pause(
@@ -204,12 +305,6 @@ struct Debuggee {
     prog_rx: Receiver<String>,
 }
 
-struct Jdb {
-    child: Child,
-    stdin: ChildStdin,
-    out_rx: Receiver<String>,
-}
-
 fn spawn_debuggee(dir: &PathBuf) -> Result<Debuggee, String> {
     let mut cmd = Command::new("java");
     runner::harden(&mut cmd, dir);
@@ -238,32 +333,6 @@ fn spawn_debuggee(dir: &PathBuf) -> Result<Debuggee, String> {
         java: child,
         port_rx,
         prog_rx,
-    })
-}
-
-fn spawn_jdb(port: u16) -> Result<Jdb, String> {
-    let connect = format!("com.sun.jdi.SocketAttach:hostname=127.0.0.1,port={port}");
-    let mut cmd = Command::new("jdb");
-    cmd.arg("-connect")
-        .arg(connect)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    hide_window(&mut cmd);
-    let mut child = cmd.spawn().map_err(|e| format!("No pude abrir jdb: {e}"))?;
-    let stdin = child.stdin.take().ok_or("jdb sin stdin")?;
-    let (tx, rx) = mpsc::channel();
-    if let Some(out) = child.stdout.take() {
-        let tx2 = tx.clone();
-        thread::spawn(move || pump(out, None, tx2));
-    }
-    if let Some(err) = child.stderr.take() {
-        thread::spawn(move || pump(err, None, tx));
-    }
-    Ok(Jdb {
-        child,
-        stdin,
-        out_rx: rx,
     })
 }
 
@@ -302,179 +371,9 @@ fn wait_port(rx: &Receiver<String>, timeout: Duration) -> Result<u16, String> {
     }
 }
 
-fn wait_pause(rx: &Receiver<String>, timeout: Duration) -> Result<String, String> {
-    let mut acc = String::new();
-    let start = Instant::now();
-    while start.elapsed() < timeout {
-        match rx.recv_timeout(Duration::from_millis(80)) {
-            Ok(chunk) => {
-                acc.push_str(&chunk);
-                if acc.contains("The application exited")
-                    || acc.contains("Exception occurred")
-                    || acc.contains("Exception:")
-                {
-                    return Ok(acc);
-                }
-                let paused = acc.contains("Step completed") || acc.contains("Breakpoint hit");
-                if paused && acc.contains("line=") {
-                    return Ok(acc);
-                }
-            }
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => break,
-        }
-    }
-    if acc.contains("Step completed") || acc.contains("Breakpoint hit") {
-        return Ok(acc);
-    }
-    Err(format!(
-        "El depurador no respondió a tiempo.\n{}",
-        acc.trim()
-    ))
-}
-
-fn wait_contains(rx: &Receiver<String>, markers: &[&str], timeout: Duration) -> Result<String, String> {
-    let mut acc = String::new();
-    let start = Instant::now();
-    while start.elapsed() < timeout {
-        match rx.recv_timeout(Duration::from_millis(80)) {
-            Ok(chunk) => {
-                acc.push_str(&chunk);
-                if markers.iter().any(|m| acc.contains(m)) {
-                    return Ok(acc);
-                }
-            }
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => break,
-        }
-    }
-    Err(format!(
-        "El depurador no respondió a tiempo.\n{}",
-        acc.trim()
-    ))
-}
-
 fn send(stdin: &mut ChildStdin, line: &str) -> Result<(), String> {
     writeln!(stdin, "{line}").map_err(|e| e.to_string())?;
     stdin.flush().map_err(|e| e.to_string())
-}
-
-fn parse_line(text: &str) -> Option<usize> {
-    let re = Regex::new(r"line=(\d+)").ok()?;
-    re.captures_iter(text)
-        .last()
-        .and_then(|c| c.get(1))
-        .and_then(|m| m.as_str().parse().ok())
-}
-
-fn drain_rx(rx: &Receiver<String>) {
-    let start = Instant::now();
-    while start.elapsed() < Duration::from_millis(50) {
-        match rx.recv_timeout(Duration::from_millis(12)) {
-            Ok(_) => {}
-            Err(_) => break,
-        }
-    }
-}
-
-fn read_idle(rx: &Receiver<String>, max: Duration) -> String {
-    let mut acc = String::new();
-    let start = Instant::now();
-    let mut idle = 0u32;
-    while start.elapsed() < max {
-        match rx.recv_timeout(Duration::from_millis(20)) {
-            Ok(chunk) => {
-                acc.push_str(&chunk);
-                idle = 0;
-            }
-            Err(RecvTimeoutError::Timeout) => {
-                idle += 1;
-                if idle >= 3 && !acc.is_empty() {
-                    break;
-                }
-            }
-            Err(RecvTimeoutError::Disconnected) => break,
-        }
-    }
-    acc
-}
-
-fn fetch_watch(
-    stdin: &mut ChildStdin,
-    rx: &Receiver<String>,
-    names: &[String],
-) -> Vec<(String, String)> {
-    drain_rx(rx);
-    let mut map = std::collections::HashMap::new();
-    let _ = send(stdin, "locals");
-    for (k, v) in parse_locals(&read_idle(rx, Duration::from_millis(700))) {
-        if names.iter().any(|n| n == &k) {
-            map.insert(k, v);
-        }
-    }
-    for name in names {
-        drain_rx(rx);
-        let _ = send(stdin, &format!("print {name}"));
-        let blob = read_idle(rx, Duration::from_millis(500));
-        if let Some(v) = value_for(&blob, name) {
-            map.insert(name.clone(), v);
-        }
-    }
-    names
-        .iter()
-        .filter_map(|n| map.get(n).map(|v| (n.clone(), v.clone())))
-        .collect()
-}
-
-fn value_for(text: &str, name: &str) -> Option<String> {
-    let re = Regex::new(&format!(
-        r"(?m)(?:main\[\d+\]\s*)?{}\s*=\s*(.+)$",
-        regex::escape(name)
-    ))
-    .ok()?;
-    let mut last = None;
-    for cap in re.captures_iter(text) {
-        let v = cap.get(1)?.as_str().trim();
-        if v.contains("Name unknown")
-            || v.contains("ParseException")
-            || v.contains("not a valid")
-            || v.starts_with("instance of")
-        {
-            continue;
-        }
-        last = Some(v.to_string());
-    }
-    last
-}
-
-fn parse_locals(text: &str) -> Vec<(String, String)> {
-    let re = Regex::new(r"(?m)(?:^|\n)(?:main\[\d+\]\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$")
-        .expect("locals re");
-    let mut out = Vec::new();
-    let mut seen = std::collections::HashSet::new();
-    for cap in re.captures_iter(text) {
-        let k = cap.get(1).unwrap().as_str();
-        if k == "args" || k == "line" || k == "bc" || k == "thread" {
-            continue;
-        }
-        let v = cap.get(2).unwrap().as_str().trim().to_string();
-        if v.contains("Name unknown")
-            || v.contains("ParseException")
-            || v.contains("not a valid")
-            || v.contains("identifier")
-            || v.starts_with("instance of")
-        {
-            continue;
-        }
-        if !seen.insert(k.to_string()) {
-            if let Some(slot) = out.iter_mut().find(|(n, _)| n == k) {
-                slot.1 = v;
-            }
-            continue;
-        }
-        out.push((k.to_string(), v));
-    }
-    out
 }
 
 fn drain_program(rx: &Receiver<String>) -> String {
@@ -813,20 +712,55 @@ class Starter {
     }
 
     #[test]
-    fn parse_locals_formats() {
-        let raw = r#"
-main[1] locals
-firstName = ""
-lastName = "dsa"
-main[1] print favoriteColor
-favoriteColor = "sad"
-main[1] print missing
-com.sun.tools.example.debug.expr.ParseException: Name unknown: missing
+    fn jdwp_steps_through_loop() {
+        let src = r#"
+public class Starter {
+    public static void main(String[] args) {
+        int[] cosas = {1, 4, 5};
+        for (int i = 0; i < cosas.length; i++) {
+            System.out.println(cosas[i]);
+        }
+        System.out.println("fin");
+    }
+}
 "#;
-        let got = parse_locals(raw);
-        assert_eq!(got.len(), 3, "{got:?}");
-        assert_eq!(got[0], ("firstName".into(), r#""""#.into()));
-        assert_eq!(got[1], ("lastName".into(), r#""dsa""#.into()));
-        assert_eq!(got[2], ("favoriteColor".into(), r#""sad""#.into()));
+        let (cmd_tx, cmd_rx) = mpsc::channel();
+        let (ev_tx, ev_rx) = mpsc::channel();
+        start(src.into(), 2, crate::codelang::CodeLang::Java, cmd_rx, ev_tx);
+        let mut pauses = 0usize;
+        let mut saw_array = false;
+        for _ in 0..12 {
+            let ev = ev_rx.recv_timeout(Duration::from_secs(25)).expect("no debug event");
+            match ev {
+                Event::Paused { locals, .. } => {
+                    pauses += 1;
+                    for (k, v) in &locals {
+                        if k == "cosas" && v.starts_with('[') {
+                            saw_array = true;
+                        }
+                    }
+                    let _ = cmd_tx.send(Cmd::Step);
+                }
+                Event::Ended { .. } => break,
+                Event::Failed { message } => panic!("failed: {message}"),
+            }
+        }
+        assert!(pauses > 1, "solo {pauses} pausas");
+        assert!(saw_array, "el arreglo no aparecio con valores");
+        let _ = cmd_tx.send(Cmd::Stop);
+    }
+
+    #[test]
+    fn parse_block_formats() {
+        let lines: Vec<String> = vec![
+            "PAUSE 5".into(),
+            "LOCAL	x	1".into(),
+            "LOCAL	cosas	[1, 4, 5]".into(),
+            "END".into(),
+        ];
+        let (line, locals) = parse_block(&lines);
+        assert_eq!(line, 5);
+        assert_eq!(locals.len(), 2);
+        assert_eq!(locals[1], ("cosas".into(), "[1, 4, 5]".into()));
     }
 }

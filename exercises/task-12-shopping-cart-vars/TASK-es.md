@@ -8,32 +8,32 @@ Calcular un total, elegir un valor con un **ternario**, y armar un recibo largo.
 ## Ternario para un número
 
 ```java
-int finalTotal = hasDiscount ? subtotal - 2 : subtotal;
+int totalFinal = tieneDescuento ? subtotal - 2 : subtotal;
 ```
 
 Misma idea que if/else, pero en una línea, y **devuelve un valor**.
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-1. Crea String `productName`.
-2. Crea int `unitPrice`.
-3. Crea int `quantity`.
+1. Crea String `nombreProducto`.
+2. Crea int `precioUnitario`.
+3. Crea int `cantidad`.
 4. Crea int `subtotal` (precio por cantidad).
-5. Crea boolean `hasDiscount`.
-6. Crea int `finalTotal` con un **ternario** (descuento de 2 si hasDiscount, si no subtotal).
+5. Crea boolean `tieneDescuento`.
+6. Crea int `totalFinal` con un **ternario** (descuento de 2 si tieneDescuento, si no subtotal).
    El ejemplo de arriba es la idea nueva — escríbelo tú.
-7. Crea String `discountLabel` con un ternario: YES o NO.
-8. Crea String `receipt` concatenando varias piezas (usa `\n` para nueva línea).
-   Incluye producto, unit, qty, subtotal, discount, total.
+7. Crea String `etiquetaDescuento` con un ternario: YES o NO.
+8. Crea String `recibo` concatenando varias piezas (usa `\n` para nueva línea).
+   Incluye producto, unidad, cantidades, subtotal, descuento, total.
 
 ## Consejo
 `\n` significa salto de línea dentro de un String.
 
 ## Listo cuando
-`finalTotal` y `discountLabel` usen ternarios, y `receipt` sea un String largo.
+`totalFinal` y `etiquetaDescuento` usen ternarios, y `recibo` sea un String largo.
 
 ## Cómo ejecutar
 
@@ -51,5 +51,5 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 cd student-tasks\task-12-shopping-cart-vars
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

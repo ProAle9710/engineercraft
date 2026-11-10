@@ -17,25 +17,25 @@ valor: "Ana"   "Luis"   "Maria"
 ## Sintaxis correcta
 
 ```java
-String[] names = {"Ana", "Luis", "Maria"};
+String[] nombres = {"Ana", "Luis", "Maria"};
 ```
 
 - `String[]` = un arreglo de Strings
-- `names` = el nombre de la variable
+- `nombres` = el nombre de la variable
 - `{ ... }` = los valores
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-1. Crea `String[] students` con 3 nombres.
-2. Crea `String[] colors` con 3 colores.
-3. Crea `String[] firebaseCollections` con: users, notes, grades
+1. Crea `String[] estudiantes` con 3 nombres.
+2. Crea `String[] colores` con 3 colores.
+3. Crea `String[] coleccionesFirebase` con: usuarios, notes, calificaciones
    (solo nombres de colecciones — aún no conectamos Firebase.)
 
 ## Listo cuando
-Hayas creado 3 arreglos con `String[] name = { ... };`
+Hayas creado 3 arreglos con `String[] nombre = { ... };`
 
 ## Cómo ejecutar
 
@@ -50,8 +50,8 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 ### 2) Entra a ESTA carpeta
 
 ```bash
-cd student-tasks\task-19-first-string-array
+cd student-tasks\task-19-primera-string-array
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

@@ -6,26 +6,26 @@ Si prefieres inglés, abre `TASK.md`.
 Recorrer un int[] y guardar el valor más pequeño y el más grande.
 
 ## Idea
-Empieza `min` y `max` como `numbers[0]`.
+Empieza `minimo` y `maximo` como `numeros[0]`.
 Luego recorre desde el índice 1.
-Si el actual es más pequeño, actualiza `min`.
-Si es más grande, actualiza `max`.
+Si el actual es más pequeño, actualiza `minimo`.
+Si es más grande, actualiza `maximo`.
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-1. Crea int[] `numbers` con al menos 5 valores (mezcla altos y bajos).
-2. Crea int `min` e int `max` desde el índice 0.
-3. Usa un **`for`** para actualizar min / max (típico para cada número).
+1. Crea int[] `numeros` con al menos 5 valores (mezcla altos y bajos).
+2. Crea int `minimo` e int `maximo` desde el índice 0.
+3. Usa un **`for`** para actualizar minimo / maximo (típico para cada número).
 3b. Imprime cada número con un **`while`**.
-4. Crea int `spread` como max menos min.
-5. Crea String `summary` concatenando.
-6. Crea String `alert` con un ternario (spread mayor que 50 o no).
+4. Crea int `diferencia` como maximo menos minimo.
+5. Crea String `resumen` concatenando.
+6. Crea String `alerta` con un ternario (diferencia mayor que 50 o no).
 
 ## Listo cuando
-Min, max y spread coincidan con una comprobación a mano.
+Min, maximo y diferencia coincidan con una comprobación a mano.
 
 ## Cómo ejecutar
 
@@ -40,8 +40,8 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 ### 2) Entra a ESTA carpeta
 
 ```bash
-cd student-tasks\task-36-min-and-max
+cd student-tasks\task-36-minimo-and-maximo
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

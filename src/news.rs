@@ -9,6 +9,36 @@ pub struct Release {
 /// Añade un bloque arriba al publicar (versión = CARGO_PKG_VERSION).
 pub const RELEASES: &[Release] = &[
     Release {
+        version: "0.2.5",
+        es: &[
+            "Paso a paso con depurador real (JDI): los arreglos muestran sus valores en una línea, como [1, 4, 5].",
+            "Errores al escribir mucho más rápidos: compilación en memoria sin arrancar javac cada vez.",
+            "Las líneas con error ya no invierten colores: texto y cursor siempre legibles.",
+            "El panel de variables ya no salta ni parpadea al avanzar con F10.",
+        ],
+        en: &[
+            "Step debug with a real JDI debugger: arrays show their values on one line, like [1, 4, 5].",
+            "Much faster live error checking: in-memory compilation, no javac spawn per keystroke.",
+            "Error lines no longer invert colors: text and cursor stay readable.",
+            "The variables panel no longer jumps or flickers when stepping with F10.",
+        ],
+    },
+    Release {
+        version: "0.2.3",
+        es: &[
+            "Ejercicios en español de verdad: cada tarea tiene Starter-es.java con comentarios e identificadores en español.",
+            "Los TASK-es.md usan los mismos nombres de variables que el código en español.",
+            "La app recuerda el último ejercicio o práctica libre abierto y los borradores se guardan por idioma y lenguaje.",
+            "Paso a paso: los arreglos ya aparecen en la lista de variables.",
+        ],
+        en: &[
+            "Real Spanish exercises: every task now has Starter-es.java with Spanish comments and identifiers.",
+            "TASK-es.md files now use the same variable names as the Spanish code.",
+            "The app remembers the last open exercise or free practice, and drafts are saved per language and programming language.",
+            "Step debug: arrays now appear in the variables watch.",
+        ],
+    },
+    Release {
         version: "0.2.2",
         es: &[
             "Ya puedes borrar comillas y paréntesis autocerrados: el autocierre solo actúa al escribir.",

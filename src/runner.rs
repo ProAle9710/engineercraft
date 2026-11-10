@@ -1,9 +1,12 @@
 use regex::Regex;
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::Mutex;
+use std::thread;
 use std::time::{Duration, Instant};
 
 static SCRATCH: AtomicU64 = AtomicU64::new(1);
@@ -100,6 +103,15 @@ pub fn lint(source: &str, lang: crate::codelang::CodeLang) -> Vec<Diag> {
 
 fn lint_java(source: &str) -> Vec<Diag> {
     let mut errors = student_mistakes(source);
+    if let Some(diags) = lint_java_daemon(source) {
+        for e in diags {
+            if !errors.iter().any(|a| a.line == e.line) {
+                errors.push(e);
+            }
+        }
+        errors.sort_by_key(|e| e.line);
+        return errors;
+    }
     let Ok(work) = TempWork::create() else {
         return errors;
     };
@@ -819,4 +831,121 @@ pub(crate) fn command(name: &str) -> Command {
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
     cmd
+}
+
+// ---------- Lint daemon (JavaCompiler en memoria) ----------
+
+const LINT_SRC: &str = include_str!("LintDaemon.java");
+
+struct LintDaemon {
+    child: Child,
+    stdin: ChildStdin,
+    rx: Receiver<String>,
+}
+
+static LINT_DAEMON: Mutex<Option<Result<LintDaemon, String>>> = Mutex::new(None);
+
+fn lint_java_daemon(source: &str) -> Option<Vec<Diag>> {
+    let mut guard = LINT_DAEMON.lock().ok()?;
+    if guard.is_none() {
+        *guard = Some(spawn_lint_daemon());
+    }
+    match guard.as_mut().unwrap() {
+        Ok(d) => daemon_roundtrip(d, source),
+        Err(_) => None,
+    }
+}
+
+fn lint_cache_dir() -> Result<PathBuf, String> {
+    let cache = dirs::data_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("engineercraft")
+        .join("lintc");
+    fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
+    Ok(cache)
+}
+
+fn spawn_lint_daemon() -> Result<LintDaemon, String> {
+    let cache = lint_cache_dir()?;
+    let src_path = cache.join("LintDaemon.java");
+    let stamp = cache.join("stamp");
+    let fresh = fs::read_to_string(&stamp).ok().as_deref() == Some(LINT_SRC)
+        && cache.join("LintDaemon.class").is_file();
+    if !fresh {
+        fs::write(&src_path, LINT_SRC).map_err(|e| e.to_string())?;
+        let out = command("javac")
+            .current_dir(&cache)
+            .args(["-encoding", "UTF-8", "LintDaemon.java"])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stderr).to_string());
+        }
+        let _ = fs::write(&stamp, LINT_SRC);
+    }
+    let mut cmd = command("java");
+    harden(&mut cmd, &cache);
+    cmd.args(["-cp", ".", "LintDaemon"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    let stdin = child.stdin.take().ok_or("daemon sin stdin")?;
+    let (tx, rx) = mpsc::channel();
+    if let Some(out) = child.stdout.take() {
+        thread::spawn(move || {
+            let mut buf = [0u8; 4096];
+            let mut rd = out;
+            loop {
+                match rd.read(&mut buf) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => {
+                        let _ = tx.send(String::from_utf8_lossy(&buf[..n]).into_owned());
+                    }
+                }
+            }
+        });
+    }
+    Ok(LintDaemon { child, stdin, rx })
+}
+
+fn daemon_roundtrip(d: &mut LintDaemon, source: &str) -> Option<Vec<Diag>> {
+    while d.rx.try_recv().is_ok() {}
+    writeln!(d.stdin, "{source}\n<<<END>>>").ok()?;
+    d.stdin.flush().ok()?;
+    let mut acc = String::new();
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_secs(10) {
+        match d.rx.recv_timeout(Duration::from_millis(100)) {
+            Ok(chunk) => {
+                acc.push_str(&chunk);
+                if acc.lines().any(|l| l == "END") {
+                    break;
+                }
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => {
+                let _ = d.child.kill();
+                return None;
+            }
+        }
+    }
+    if !acc.lines().any(|l| l == "END") {
+        let _ = d.child.kill();
+        return None;
+    }
+    let mut out = Vec::new();
+    for line in acc.lines() {
+        if let Some(rest) = line.strip_prefix("DIAG\t") {
+            let mut it = rest.splitn(2, '\t');
+            let line_no: usize = it.next().and_then(|n| n.parse().ok()).unwrap_or(1);
+            let msg = it.next().unwrap_or("error").to_string();
+            out.push(Diag {
+                line: line_no,
+                message: msg,
+                extra: String::new(),
+            });
+        }
+    }
+    Some(out)
 }

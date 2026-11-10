@@ -19,7 +19,7 @@ pub struct Exercise {
     pub stdout_needles: Vec<String>,
 }
 
-pub fn load() -> Result<Vec<Exercise>, String> {
+pub fn load_for_language(language: Lang) -> Result<Vec<Exercise>, String> {
     let root = exercises_dir().ok_or_else(|| {
         "No encontré la carpeta exercises/. Ejecuta desde la raíz del proyecto.".to_string()
     })?;
@@ -51,10 +51,22 @@ pub fn load() -> Result<Vec<Exercise>, String> {
             continue;
         }
 
-        let starter_path = dir.join("Starter.java");
-        let starter = fs::read_to_string(&starter_path).map_err(|e| {
+        let localized_starter = match language {
+            Lang::Es => dir.join("Starter-es.java"),
+            Lang::En => dir.join("Starter.java"),
+        };
+        let has_localized_starter = localized_starter.is_file();
+        let starter_path = if has_localized_starter {
+            localized_starter
+        } else {
+            dir.join("Starter.java")
+        };
+        let mut starter = fs::read_to_string(&starter_path).map_err(|e| {
             format!("No pude leer {}: {e}", starter_path.display())
         })?;
+        if language == Lang::Es && !has_localized_starter {
+            starter = crate::i18n::translate_comments(&starter, Lang::Es);
+        }
 
         let brief_en_raw = read_first_existing(&dir, &["TASK.md"])
             .unwrap_or_else(|| "_No instructions._".into());
@@ -281,18 +293,22 @@ pub fn is_full_source(ex: &Exercise, s: &str) -> bool {
 pub fn draft_of<'a>(
     progress: &'a crate::progress::Progress,
     lang: crate::codelang::CodeLang,
+    ui_lang: Lang,
     id: &str,
 ) -> Option<&'a String> {
-    let key = lang.draft_key(id);
+    let localized_key = lang.localized_draft_key(ui_lang, id);
     progress
         .drafts
-        .get(&key)
+        .get(&localized_key)
         .or_else(|| {
-            if lang == crate::codelang::CodeLang::Java {
-                progress.drafts.get(id)
-            } else {
-                None
-            }
+            (ui_lang == Lang::En)
+                .then(|| progress.drafts.get(&lang.draft_key(id)))
+                .flatten()
+        })
+        .or_else(|| {
+            (lang == crate::codelang::CodeLang::Java)
+                .then(|| progress.drafts.get(id))
+                .flatten()
         })
 }
 
@@ -342,4 +358,22 @@ fn cut_how_to_run(md: &str) -> String {
         text = text.replace(noise, "");
     }
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn localized_starter_selection() {
+        let en = load_for_language(Lang::En).expect("en exercises");
+        let es = load_for_language(Lang::Es).expect("es exercises");
+        assert_eq!(en.len(), es.len());
+        let en01 = en.iter().find(|e| e.id == "01").unwrap();
+        let es01 = es.iter().find(|e| e.id == "01").unwrap();
+        assert!(en01.body.contains("firstName"));
+        assert!(es01.body.contains("primerNombre"));
+        assert!(es01.body.contains("No cambies las líneas de abajo"));
+        assert!(!es01.body.contains("firstName"));
+    }
 }

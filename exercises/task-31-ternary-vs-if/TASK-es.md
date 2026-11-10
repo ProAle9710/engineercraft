@@ -11,18 +11,18 @@ Están relacionados, pero no son la misma herramienta.
 ### if / else (sentencias — hacen acciones)
 
 ```java
-String status;
-if (didPass) {
-    status = "Pass";
+String estado;
+if (aprobo) {
+    estado = "Pass";
 } else {
-    status = "Fail";
+    estado = "Fail";
 }
 ```
 
 ### Ternario (expresión — da un valor)
 
 ```java
-String status = didPass ? "Pass" : "Fail";
+String estado = aprobo ? "Pass" : "Fail";
 ```
 
 Los dos necesitan una condición **boolean**.
@@ -36,7 +36,7 @@ Los dos necesitan una condición **boolean**.
 
 ```java
 int fee = isMember ? 0 : 10;
-String label = isOnline ? "Online" : "Offline";
+String label = estaEnLinea ? "Online" : "Offline";
 ```
 
 ## 3) Límites del ternario
@@ -72,21 +72,21 @@ Es más flexible, pero:
 | El código se está poniendo confuso | Prefiere `if / else` |
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-Los ejemplos de arriba enseñan la idea. En `Starter.java` escribe el código tú.
+Los ejemplos de arriba enseñan la idea. En `Starter-es.java` escribe el código tú.
 
-1. Crea boolean `isLoggedIn` (luego prueba false).
-2. Crea boolean `hasProfile`.
-3. Crea String `gate` con un ternario (Enter vs Login required).
-4. Crea int `bonus` con un ternario (5 vs 0).
+1. Crea boolean `estaConectado` (luego prueba false).
+2. Crea boolean `tienePerfil`.
+3. Crea String `puerta` con un ternario (Enter vs Login required).
+4. Crea int `bono` con un ternario (5 vs 0).
 5. Usa **if / else** (no ternario) porque cambias DOS variables:
-   - Si hasProfile: Profile OK y ready true
-   - Si no: Create profile y ready false
-6. Crea un String largo `summary` concatenando.
-7. Crea String `finalLine` con un ternario (GO vs WAIT).
+   - Si tienePerfil: Profile OK y listo true
+   - Si no: Create profile y listo false
+6. Crea un String largo `resumen` concatenando.
+7. Crea String `lineaFinal` con un ternario (GO vs WAIT).
 
 ## Listo cuando
 Puedas explicar: ternario = elegir un **valor**; if/else = elegir **acciones**. No anides ternarios todavía.
@@ -107,5 +107,5 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 cd student-tasks\task-31-ternary-vs-if
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

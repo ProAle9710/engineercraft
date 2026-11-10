@@ -23,8 +23,7 @@ pub fn java(
         let bad = error_lines.contains(&line_no);
         let dbg = debug_line == Some(line_no);
         let (syn, bg, underline) = if bad {
-            let o = p.opposite();
-            (o, o.bg, hair(o.err))
+            (p, p.err_bg, hair(p.err))
         } else if dbg {
             (p, p.debug_bg, Stroke::new(2.5_f32, p.warn))
         } else {

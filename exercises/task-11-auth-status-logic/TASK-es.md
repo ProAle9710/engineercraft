@@ -8,21 +8,21 @@ Practicar el estado de login con boolean y `&&` (Y).
 ## AND lógico
 
 ```java
-boolean canEnter = isLoggedIn && hasEmail;
+boolean canEnter = estaConectado && tieneEmail;
 ```
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-1. Crea boolean `isLoggedIn`.
-2. Crea boolean `hasEmail`.
-3. Crea String `userEmail` (texto vacío si hasEmail es false).
-4. Crea boolean `canEnterHome` usando AND (`&&`) con los dos boolean de arriba.
-5. Asigna String `screenMessage` con if/else:
+1. Crea boolean `estaConectado`.
+2. Crea boolean `tieneEmail`.
+3. Crea String `emailUsuario` (texto vacío si tieneEmail es false).
+4. Crea boolean `puedeEntrar` usando AND (`&&`) con los dos boolean de arriba.
+5. Asigna String `mensajePantalla` con if/else:
    - Si puede entrar → Welcome to Home
-   - Si no → Please log in
+   - Si no → Please registro in
 
 ## Listo cuando
 Pruebes combinaciones true/false y el mensaje coincida.
@@ -40,8 +40,8 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 ### 2) Entra a ESTA carpeta
 
 ```bash
-cd student-tasks\task-11-auth-status-logic
+cd student-tasks\task-11-auth-estado-logic
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

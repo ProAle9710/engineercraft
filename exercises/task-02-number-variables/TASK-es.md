@@ -9,20 +9,20 @@ Crear variables **int** (números enteros) y usarlas en un cálculo pequeño.
 Los números **no** llevan comillas. Escribe el tipo antes del nombre:
 
 ```java
-int age = 18;
-int heightCm = 170;
+int edad = 18;
+int alturaCm = 170;
 ```
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 - Solo en las secciones `TODO` dentro de `main`.
 
 ## Pasos
 
-1. Crea `int age = ...;`
-2. Crea `int heightCm = ...;`
-3. Crea `int shoesOwned = ...;`
-4. Crea `int totalItems = shoesOwned + 2;` (compraste 2 zapatos más).
+1. Crea `int edad = ...;`
+2. Crea `int alturaCm = ...;`
+3. Crea `int zapatosTengo = ...;`
+4. Crea `int totalObjetos = zapatosTengo + 2;` (compraste 2 zapatos más).
 
 ## Consejo
 Puedes crear un valor nuevo a partir de otras variables:
@@ -32,8 +32,8 @@ int total = a + b;
 ```
 
 ## Listo cuando
-- Todas las variables usen `int name = value;`
-- `totalItems` sea `shoesOwned + 2`.
+- Todas las variables usen `int nombre = value;`
+- `totalObjetos` sea `zapatosTengo + 2`.
 
 ## Cómo ejecutar
 
@@ -56,7 +56,7 @@ Comprueba con `dir`.
 ### 3) Compila
 
 ```bash
-javac Starter.java
+javac Starter-es.java
 ```
 
 ### 4) Ejecuta
@@ -66,4 +66,4 @@ java Starter
 ```
 
 - Correcto: `java Starter`
-- Incorrecto: `java Starter.java`
+- Incorrecto: `java Starter-es.java`

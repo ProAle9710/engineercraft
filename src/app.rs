@@ -3,7 +3,7 @@ use crate::codelang::{self, CodeLang};
 use crate::complete::{self, Completion};
 use crate::debug;
 use crate::highlight;
-use crate::i18n::{self, tr, Lang};
+use crate::i18n::{tr, Lang};
 use crate::markdown;
 use crate::practice;
 use crate::progress::Progress;
@@ -91,6 +91,8 @@ pub struct EngineerCraft {
     debug_hist_open: Vec<String>,
     debug_busy: bool,
     practice_hint: String,
+    exam: bool,
+    exam_confirm: Option<usize>,
     snap_line: Option<usize>,
     lang: Lang,
     lang_anim: Option<LangAnim>,
@@ -133,29 +135,30 @@ impl EngineerCraft {
                 ctx.request_repaint();
             });
         }
-        let loaded = catalog::load();
+        let progress = Progress::load();
+        let lang = Lang::from_saved(&progress.lang);
+        let loaded = catalog::load_for_language(lang);
         let (base, load_error) = match loaded {
             Ok(c) => (c, None),
             Err(e) => (Vec::new(), Some(e)),
         };
-        let progress = Progress::load();
         let code_lang = CodeLang::from_saved(&progress.code_lang);
         let catalog = crate::transpile::adapt_all(&base, code_lang);
         theme::apply(&cc.egui_ctx, theme::Palette::get(progress.dark));
-        let lang = Lang::from_saved(&progress.lang);
         let selected = catalog
             .iter()
-            .position(|e| !e.is_free())
+            .position(|e| e.id == progress.last_exercise)
+            .or_else(|| catalog.iter().position(|e| !e.is_free()))
             .unwrap_or(0);
         let mut code = catalog
             .get(selected)
             .map(|ex| {
-                catalog::body_from_draft(ex, catalog::draft_of(&progress, code_lang, &ex.id))
+                catalog::body_from_draft(
+                    ex,
+                    catalog::draft_of(&progress, code_lang, lang, &ex.id),
+                )
             })
             .unwrap_or_default();
-        if lang == Lang::Es {
-            code = i18n::translate_comments(&code, Lang::Es);
-        }
         let full_file = progress.full_file;
         if full_file {
             if let Some(ex) = catalog.get(selected) {
@@ -227,6 +230,8 @@ impl EngineerCraft {
             full_file,
             theme_anim: None,
             show_news,
+            exam: false,
+            exam_confirm: None,
             show_settings: false,
         }
     }
@@ -695,11 +700,8 @@ impl EngineerCraft {
         };
         self.code = catalog::body_from_draft(
             &ex,
-            catalog::draft_of(&self.progress, self.code_lang, &ex.id),
+            catalog::draft_of(&self.progress, self.code_lang, self.lang, &ex.id),
         );
-        if self.lang == Lang::Es {
-            self.code = i18n::translate_comments(&self.code, Lang::Es);
-        }
         if self.full_file && !ex.is_free() && !catalog::is_full_source(&ex, &self.code) {
             self.code = catalog::assemble(&ex, &self.code);
         }
@@ -744,7 +746,8 @@ impl EngineerCraft {
             } else {
                 self.code.clone()
             };
-            let key = self.code_lang.draft_key(&id);
+            self.progress.last_exercise = id.clone();
+            let key = self.code_lang.localized_draft_key(self.lang, &id);
             if text.trim().is_empty() && !keep_empty {
                 self.progress.drafts.remove(&key);
             } else {
@@ -766,8 +769,15 @@ impl EngineerCraft {
     }
 
     fn apply_lang(&mut self, to: Lang) {
+        if self.tool_ready() {
+            self.persist_draft();
+        }
         self.lang = to;
-        self.code = i18n::translate_comments(&self.code, to);
+        if let Ok(base) = catalog::load_for_language(to) {
+            self.base = base;
+            self.catalog = crate::transpile::adapt_all(&self.base, self.code_lang);
+            self.reload_editor_code();
+        }
         self.progress.lang = to.as_saved().into();
         self.progress.save();
         self.practice_hint = practice::hint_at(&self.code, self.cursor_bytes, to, self.code_lang);
@@ -850,13 +860,12 @@ impl EngineerCraft {
         self.persist_draft();
         self.selected = index;
         let ex = &self.catalog[index];
+        self.progress.last_exercise = ex.id.clone();
+        self.progress.save();
         self.code = catalog::body_from_draft(
             ex,
-            catalog::draft_of(&self.progress, self.code_lang, &ex.id),
+            catalog::draft_of(&self.progress, self.code_lang, self.lang, &ex.id),
         );
-        if self.lang == Lang::Es {
-            self.code = i18n::translate_comments(&self.code, Lang::Es);
-        }
         if self.full_file && !ex.is_free() && !catalog::is_full_source(ex, &self.code) {
             self.code = catalog::assemble(ex, &self.code);
         }
@@ -892,16 +901,15 @@ impl EngineerCraft {
             } else {
                 ex.body.clone()
             };
-            self.progress.drafts.remove(&self.code_lang.draft_key(&id));
+            self.progress.drafts.remove(
+                &self.code_lang.localized_draft_key(self.lang, &id),
+            );
             self.progress.save();
             self.error_line = None;
             self.error_lines.clear();
             self.error_cards.clear();
             self.output_lines.clear();
             self.console = tr(self.lang, "Plantilla original restaurada.", "Original template restored.").into();
-            if self.lang == Lang::Es {
-                self.code = i18n::translate_comments(&self.code, Lang::Es);
-            }
             self.console_kind = ConsoleKind::Idle;
             self.pending_cursor = Some(practice::first_write_cursor(&self.code));
             self.mark_dirty();
@@ -1105,6 +1113,74 @@ impl EngineerCraft {
         self.debug_watch = next;
     }
 
+    fn exam_modal(&mut self, ctx: &Context) {
+        let Some(idx) = self.exam_confirm else {
+            // exit button while in exam
+            if self.exam {
+                egui::Area::new(egui::Id::new("exam_exit"))
+                    .order(egui::Order::Foreground)
+                    .anchor(egui::Align2::RIGHT_TOP, Vec2::new(-12.0, 8.0))
+                    .show(ctx, |ui| {
+                        if ui
+                            .button(
+                                RichText::new(tr(self.lang, "SALIR DEL EXAMEN", "EXIT EXAM"))
+                                    .monospace()
+                                    .size(11.0)
+                                    .color(pal().warn),
+                            )
+                            .clicked()
+                        {
+                            self.exam = false;
+                        }
+                    });
+            }
+            return;
+        };
+        let lang = self.lang;
+        egui::Window::new(tr(lang, "EXAMEN FINAL", "FINAL EXAM"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .frame(
+                Frame::window(&ctx.style())
+                    .fill(pal().panel)
+                    .stroke(hair(pal().warn)),
+            )
+            .show(ctx, |ui| {
+                ui.set_width(360.0);
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new(tr(
+                        lang,
+                        "Vas a iniciar el examen final. Se ocultará la lista de ejercicios y el autocompletado. ¿Seguro?",
+                        "You're about to start the final exam. The exercise list and autocomplete will be hidden. Are you sure?",
+                    ))
+                    .size(14.0)
+                    .color(pal().text),
+                );
+                ui.add_space(14.0);
+                ui.horizontal(|ui| {
+                    if ui
+                        .button(
+                            RichText::new(tr(lang, "INICIAR EXAMEN", "START EXAM"))
+                                .color(pal().warn),
+                        )
+                        .clicked()
+                    {
+                        self.exam = true;
+                        self.exam_confirm = None;
+                        self.select(idx);
+                    }
+                    if ui
+                        .button(RichText::new(tr(lang, "Cancelar", "Cancel")))
+                        .clicked()
+                    {
+                        self.exam_confirm = None;
+                    }
+                });
+            });
+    }
+
     fn watch_window(&mut self, ctx: &Context) {
         if !self.debug_watch_open && self.debug_tx.is_none() && self.debug_watch.is_empty() {
             self.history_windows(ctx);
@@ -1135,35 +1211,23 @@ impl EngineerCraft {
             )
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
+                    ui.set_min_height(18.0);
                     ui.label(
                         RichText::new(tr(lang, "PASO A PASO", "STEP DEBUG"))
                             .monospace()
                             .size(10.0)
                             .color(pal().warn),
                     );
-                    if self.debug_busy {
-                        ui.spinner();
-                        ui.label(
-                            RichText::new(tr(lang, "leyendo…", "reading…"))
-                                .monospace()
-                                .size(11.0)
-                                .color(pal().warn),
-                        );
-                    }
+                    ui.with_layout(
+                        egui::Layout::right_to_left(egui::Align::Center),
+                        |ui| {
+                            if self.debug_busy {
+                                ui.add(egui::Spinner::new().size(10.0));
+                            }
+                        },
+                    );
                 });
                 ui.add_space(6.0);
-                if self.debug_busy {
-                    ui.label(
-                        RichText::new(tr(
-                            lang,
-                            "Espera. No pulses F10 otra vez.",
-                            "Wait. Don’t press F10 again.",
-                        ))
-                            .size(13.0)
-                            .color(pal().muted),
-                    );
-                    ui.add_space(8.0);
-                }
                 if self.debug_watch.is_empty() && !self.debug_busy {
                     ui.label(
                         RichText::new(tr(
@@ -1560,6 +1624,9 @@ impl EngineerCraft {
     }
 
     fn open_completions(&mut self) {
+        if self.exam {
+            return;
+        }
         let prefix = complete::current_prefix(&self.code, self.cursor_bytes, self.code_lang);
         self.completion_start = prefix.start;
         self.completions = complete::matching_forced(&prefix, &self.code, self.lang, self.code_lang);
@@ -1568,6 +1635,10 @@ impl EngineerCraft {
     }
 
     fn refresh_completions(&mut self) {
+        if self.exam {
+            self.completion_open = false;
+            return;
+        }
         let prefix = complete::current_prefix(&self.code, self.cursor_bytes, self.code_lang);
         self.completion_start = prefix.start;
         if prefix.text.is_empty() && !prefix.after_dot {
@@ -1611,19 +1682,21 @@ impl eframe::App for EngineerCraft {
             .frame(Frame::NONE.fill(bg).stroke(hair(pal().line)))
             .show(ctx, |ui| self.top_bar(ui));
 
-        egui::SidePanel::left("exercises")
-            .resizable(true)
-            .default_width(280.0)
-            .min_width(170.0)
-            .frame(Frame::NONE.fill(pal().panel).stroke(hair(pal().line)))
-            .show(ctx, |ui| self.sidebar(ui));
+        if !self.exam {
+            egui::SidePanel::left("exercises")
+                .resizable(true)
+                .default_width(280.0)
+                .min_width(170.0)
+                .frame(Frame::NONE.fill(pal().panel).stroke(hair(pal().line)))
+                .show(ctx, |ui| self.sidebar(ui));
 
-        egui::SidePanel::right("brief")
-            .resizable(true)
-            .default_width(320.0)
-            .min_width(180.0)
-            .frame(Frame::NONE.fill(pal().panel).stroke(hair(pal().line)))
-            .show(ctx, |ui| self.brief(ui));
+            egui::SidePanel::right("brief")
+                .resizable(true)
+                .default_width(320.0)
+                .min_width(180.0)
+                .frame(Frame::NONE.fill(pal().panel).stroke(hair(pal().line)))
+                .show(ctx, |ui| self.brief(ui));
+        }
 
         if self.show_result {
             egui::TopBottomPanel::bottom("result")
@@ -1641,8 +1714,11 @@ impl eframe::App for EngineerCraft {
                 self.editor(ui);
             });
 
-        self.completion_popup(ctx);
+        if !self.exam {
+            self.completion_popup(ctx);
+        }
         self.watch_window(ctx);
+        self.exam_modal(ctx);
         self.lang_overlay(ctx);
         self.theme_overlay(ctx);
         self.news_overlay(ctx);
@@ -2051,7 +2127,11 @@ impl EngineerCraft {
                                 }
                             });
                         if let Some(idx) = click {
-                            self.select(idx);
+                            if self.catalog[idx].id == "47" && !self.exam {
+                                self.exam_confirm = Some(idx);
+                            } else {
+                                self.select(idx);
+                            }
                         }
                     });
     }
@@ -2200,21 +2280,20 @@ impl EngineerCraft {
                             for i in 1..=lines.max(24) {
                                 let bad = self.error_lines.contains(&i);
                                 let dbg = self.debug_line == Some(i);
-                                let inv = pal().opposite();
                                 nums.append(
                                     &format!("{}{i:>3}\n", if dbg { "▶" } else { " " }),
                                     0.0,
                                     egui::text::TextFormat {
                                         font_id: font.clone(),
                                         color: if bad {
-                                            inv.err
+                                            pal().err
                                         } else if dbg {
                                             pal().warn
                                         } else {
                                             pal().muted
                                         },
                                         background: if bad {
-                                            inv.bg
+                                            pal().err_bg
                                         } else if dbg {
                                             pal().debug_bg
                                         } else {
@@ -2911,4 +2990,3 @@ fn stdout_lines(stdout: &str) -> Vec<String> {
         .map(str::to_string)
         .collect()
 }
-

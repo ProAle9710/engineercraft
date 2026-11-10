@@ -30,15 +30,15 @@ ids[0] = "user_1";
 ```
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-1. Crea String[] `userIds` de tamaño 3 con `new` (sintaxis nueva).
+1. Crea String[] `idsUsuario` de tamaño 3 con `new` (sintaxis nueva).
 2. Llena las 3 casillas con user_1, user_2, user_3.
-3. Crea int[] `levels` de tamaño 3 con `new`.
-4. Llena levels con 1, 2, 3.
-5. Imprime todos los userIds con un **`for`** (incluye el level).
+3. Crea int[] `niveles` de tamaño 3 con `new`.
+4. Llena niveles con 1, 2, 3.
+5. Imprime todos los idsUsuario con un **`for`** (incluye el nivel).
 6. Imprímelos otra vez con un **`while`** (también correcto).
 
 ## Listo cuando
@@ -60,5 +60,5 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 cd student-tasks\task-29-create-and-fill-array
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

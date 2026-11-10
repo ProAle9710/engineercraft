@@ -3,24 +3,24 @@
 Si prefieres inglés, abre `TASK.md`.
 
 ## Objetivo
-A partir de un arreglo de ids, armar paths como `users/u1`.
+A partir de un arreglo de ids, armar paths como `usuarios/u1`.
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-1. Crea String `collectionName` con users.
+1. Crea String `nombreColeccion` con usuarios.
 2. Crea String[] `ids` con 4 ids.
-3. Crea String[] `paths` con `new String[ids.length]`.
-4. Llena cada `paths[i]` con un **`for`** (concatenación).
-5. Crea String `wantedId`.
-6. Busca con un **`while`** y asigna boolean `exists` (típico para buscar; `for` también es correcto).
-7. Crea String `wantedPath` con un ternario: si existe, arma el path; si no, NOT_FOUND.
-8. Imprime todos los paths con **`for`** o **`while`** (tú eliges — ambos correctos), luego wantedPath.
+3. Crea String[] `rutas` con `new String[ids.longitud]`.
+4. Llena cada `rutas[i]` con un **`for`** (concatenación).
+5. Crea String `idBuscado`.
+6. Busca con un **`while`** y asigna boolean `existe` (típico para buscar; `for` también es correcto).
+7. Crea String `rutaBuscada` con un ternario: si existe, arma el ruta; si no, NOT_FOUND.
+8. Imprime todos los paths con **`for`** o **`while`** (tú eliges — ambos correctos), luego rutaBuscada.
 
 ## Listo cuando
-Se impriman cuatro paths, y wantedPath sea correcto tanto para un id real como para uno que no esté.
+Se impriman cuatro paths, y rutaBuscada sea correcto tanto para un id real como para uno que no esté.
 
 ## Cómo ejecutar
 
@@ -38,5 +38,5 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 cd student-tasks\task-40-firestore-paths
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

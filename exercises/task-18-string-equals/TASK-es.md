@@ -23,22 +23,22 @@ Léelo: "pregúntale a la variable `a` si es igual al valor de `b`".
 ## Texto vacío
 
 ```java
-boolean isEmpty = note.equals("");
+boolean isEmpty = nota.equals("");
 ```
 
 `""` es un String con cero caracteres.
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-1. Crea String `password`.
-2. Crea String `typed` (luego cámbialo para probar).
-3. Crea boolean `isCorrect` usando `.equals` (nuevo — mira el ejemplo).
-4. Crea String `note` (prueba vacío y luego con texto).
-5. Crea boolean `noteIsEmpty` usando `.equals` con texto vacío.
-6. Asigna String `status` con if/else:
+1. Crea String `contrasena`.
+2. Crea String `escrito` (luego cámbialo para probar).
+3. Crea boolean `esCorrecta` usando `.equals` (nuevo — mira el ejemplo).
+4. Crea String `nota` (prueba vacío y luego con texto).
+5. Crea boolean `notaVacia` usando `.equals` con texto vacío.
+6. Asigna String `estado` con if/else:
    - Correcto → Access granted
    - Si no → Access denied
 
@@ -61,5 +61,5 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 cd student-tasks\task-18-string-equals
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

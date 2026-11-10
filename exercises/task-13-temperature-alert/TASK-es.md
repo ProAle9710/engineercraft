@@ -11,15 +11,15 @@ Practicar lógica con temperaturas.
 - Si no → alerta `"Normal"`
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-1. Crea String `sensorId`.
-2. Crea int `temperature`.
-3. Crea String `unit` con C.
-4. Completa `if / else if / else` para `alertMessage` (Hot / Cold / Normal).
-5. Crea boolean `needsAttention` usando OR (`||`): true si está caliente o frío.
+1. Crea String `idSensor`.
+2. Crea int `temperatura`.
+3. Crea String `unidad` con C.
+4. Completa `if / else if / else` para `mensajeAlerta` (Hot / Cold / Normal).
+5. Crea boolean `necesitaAtencion` usando OR (`||`): true si está caliente o frío.
 
 ## Listo cuando
 Pruebes temperaturas como `35`, `5` y `22`.
@@ -37,8 +37,8 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 ### 2) Entra a ESTA carpeta
 
 ```bash
-cd student-tasks\task-13-temperature-alert
+cd student-tasks\task-13-temperatura-alert
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

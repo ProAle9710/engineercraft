@@ -18,6 +18,8 @@ pub struct Progress {
     pub last_seen_version: String,
     #[serde(default)]
     pub code_lang: String,
+    #[serde(default)]
+    pub last_exercise: String,
     /// 0 = automático según resolución.
     #[serde(default)]
     pub ui_zoom: f32,
@@ -43,6 +45,7 @@ impl Default for Progress {
             dark: true,
             last_seen_version: String::new(),
             code_lang: String::new(),
+            last_exercise: String::new(),
             ui_zoom: 0.0,
             font_size: default_font_size(),
         }

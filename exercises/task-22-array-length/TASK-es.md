@@ -9,29 +9,29 @@ Preguntarle a un arreglo cuántos elementos tiene.
 
 | Código | Se usa en | Significado |
 |--------|-----------|-------------|
-| `text.length()` | String | método con `()` |
-| `items.length` | arreglo | propiedad **sin** `()` |
+| `texto.longitud()` | String | método con `()` |
+| `items.longitud` | arreglo | propiedad **sin** `()` |
 
 ```java
 String[] items = {"A", "B", "C"};
-int count = items.length; // 3
+int cantidad = items.longitud; // 3
 ```
 
-Fíjate: **sin paréntesis** después de `length` en arreglos.
+Fíjate: **sin paréntesis** después de `longitud` en arreglos.
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-1. Crea String[] `users` con 4 valores (práctica).
-2. Crea int `userCount` usando `.length` del arreglo (nuevo — sin `()`).
-3. Crea int[] `grades` con 3 valores.
-4. Crea int `gradeCount` usando `.length`.
-5. Crea boolean `hasThreeGrades` (¿gradeCount es igual a 3?).
+1. Crea String[] `usuarios` con 4 valores (práctica).
+2. Crea int `cantidadUsuarios` usando `.longitud` del arreglo (nuevo — sin `()`).
+3. Crea int[] `calificaciones` con 3 valores.
+4. Crea int `cantidadCalificaciones` usando `.longitud`.
+5. Crea boolean `tieneTresCalificaciones` (¿cantidadCalificaciones es igual a 3?).
 
 ## Listo cuando
-Hayas usado `.length` (sin `()`) en arreglos y el programa corra.
+Hayas usado `.longitud` (sin `()`) en arreglos y el programa corra.
 
 ## Cómo ejecutar
 
@@ -49,5 +49,5 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 cd student-tasks\task-22-array-length
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

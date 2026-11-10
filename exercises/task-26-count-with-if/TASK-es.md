@@ -9,32 +9,32 @@ Si prefieres inglés, abre `TASK.md`.
 ## Ternario = otra forma de if/else
 
 ```java
-String label = didPass ? "Pass" : "Fail";
+String label = aprobo ? "Pass" : "Fail";
 ```
 
 Léelo: `condicion ? valorSiTrue : valorSiFalse`
 
 ## Elección de ciclo
 
-Típico: `for` para visitar cada score. `while` también es correcto.
-Esta tarea: **`for`** para contar aprobados, **`while`** para imprimir cada score.
+Típico: `for` para visitar cada puntaje. `while` también es correcto.
+Esta tarea: **`for`** para contar aprobados, **`while`** para imprimir cada puntaje.
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-1. Crea int[] `scores` con 55, 80, 42, 90, 60.
-2. Crea int `passCount` empezando en 0.
-3. Usa un **`for`**: si un score es al menos 60, suma 1 a `passCount`.
-4. Usa un **`while`** para imprimir cada score.
-5. Crea int `failCount` con length menos passCount.
-6. Crea boolean `mostlyPassing`.
-7. Crea String `summary` con un ternario.
-8. Crea String `firstResult` con un ternario para scores[0] (Pass / Fail).
+1. Crea int[] `calificaciones` con 55, 80, 42, 90, 60.
+2. Crea int `cantidadAprobados` empezando en 0.
+3. Usa un **`for`**: si un puntaje es al menos 60, suma 1 a `cantidadAprobados`.
+4. Usa un **`while`** para imprimir cada puntaje.
+5. Crea int `cantidadFallidos` con length menos cantidadAprobados.
+6. Crea boolean `mayoriaAprobada`.
+7. Crea String `resumen` con un ternario.
+8. Crea String `primerResultado` con un ternario para calificaciones[0] (Pass / Fail).
 
 ## Listo cuando
-`passCount` es `3`, `failCount` es `2`, y ambos Strings ternarios existen.
+`cantidadAprobados` es `3`, `cantidadFallidos` es `2`, y ambos Strings ternarios existen.
 
 ## Cómo ejecutar
 
@@ -49,8 +49,8 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 ### 2) Entra a ESTA carpeta
 
 ```bash
-cd student-tasks\task-26-count-with-if
+cd student-tasks\task-26-cantidad-with-if
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

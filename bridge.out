@@ -1,0 +1,2 @@
+Error: Could not find or load main class DebugBridge
+Caused by: java.lang.ClassNotFoundException: DebugBridge

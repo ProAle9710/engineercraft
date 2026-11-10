@@ -9,8 +9,8 @@ Si prefieres inglés, abre `TASK.md`.
 ## Cambiar un valor
 
 ```java
-int lives = 3;
-lives = 2; // ahora es 2
+int vidas = 3;
+vidas = 2; // ahora es 2
 ```
 
 ## Concatenación (unir texto)
@@ -18,33 +18,33 @@ lives = 2; // ahora es 2
 ```java
 String a = "Welcome";
 String b = " player";
-String finalText = a + b; // "Welcome player"
+String textoFinal = a + b; // "Welcome player"
 ```
 
 Puedes unir varias piezas:
 
 ```java
-String full = "User: " + "Ana" + " | Level: " + 5;
+String completo = "User: " + "Ana" + " | Level: " + 5;
 // Resultado: "User: Ana | Level: 5"
 ```
 
 Los números también se pueden concatenar a un String. Java los convierte en texto.
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-1. Crea String `message` con Hello (práctica).
-2. Crea int `points` en 0 (práctica).
-3. Cambia `message` a Welcome (nuevo: reasignar, sin el tipo otra vez).
-4. Cambia `points` a 10.
-5. Crea String `finalText` concatenando `message` y ` player`.
-6. Crea un String más largo `longText` concatenando `finalText`, has, `points` y más texto.
-   Idea esperada: Welcome player has 10 points today.
+1. Crea String `mensaje` con Hello (práctica).
+2. Crea int `puntos` en 0 (práctica).
+3. Cambia `mensaje` a Welcome (nuevo: reasignar, sin el tipo otra vez).
+4. Cambia `puntos` a 10.
+5. Crea String `textoFinal` concatenando `mensaje` y ` player`.
+6. Crea un String más largo `textoLargo` concatenando `textoFinal`, has, `puntos` y más texto.
+   Idea esperada: Welcome player has 10 puntos today.
 
 ## Listo cuando
-`longText` sea un String largo armado con varios `+`.
+`textoLargo` sea un String largo armado con varios `+`.
 
 ## Cómo ejecutar
 
@@ -65,7 +65,7 @@ cd student-tasks\task-05-rename-and-reuse
 ### 3) Compila
 
 ```bash
-javac Starter.java
+javac Starter-es.java
 ```
 
 ### 4) Ejecuta
@@ -75,4 +75,4 @@ java Starter
 ```
 
 - Correcto: `java Starter`
-- Incorrecto: `java Starter.java`
+- Incorrecto: `java Starter-es.java`

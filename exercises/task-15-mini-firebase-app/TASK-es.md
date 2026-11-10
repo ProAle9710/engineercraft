@@ -7,31 +7,31 @@ Combinar variables Java + lógica simple + ideas iniciales de Firebase.
 
 ## Regla para guardar
 Una nota se puede guardar solo si:
-- `isLoggedIn` es `true` **y**
-- (en esta tarea) usamos `canSave` a partir de `isLoggedIn`
+- `estaConectado` es `true` **y**
+- (en esta tarea) usamos `puedeGuardar` a partir de `estaConectado`
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
 ### A) Config Firebase (demo)
-1. Crea String `projectId` con class-demo.
-2. Crea boolean `isDemoMode` en true.
+1. Crea String `idProyecto` con class-demo.
+2. Crea boolean `esModoDemo` en true.
 
 ### B) Usuario
-3. Crea String `userName`.
-4. Crea boolean `isLoggedIn`.
+3. Crea String `nombreUsuario`.
+4. Crea boolean `estaConectado`.
 
 ### C) Documento nota
-5. Crea String `noteId`.
-6. Crea String `noteText`.
-7. Crea String `notePath` concatenando notes/ y noteId.
+5. Crea String `idNota`.
+6. Crea String `textoNota`.
+7. Crea String `rutaNota` concatenando notes/ y idNota.
 
 ### D) Lógica
-8. Crea boolean `canSave` a partir de `isLoggedIn`.
-9. Asigna String `saveMessage` con if/else:
-   - Si puede guardar → Note ready to save to Firebase
+8. Crea boolean `puedeGuardar` a partir de `estaConectado`.
+9. Asigna String `mensajeGuardado` con if/else:
+   - Si puede guardar → Note listo to save to Firebase
    - Si no → Cannot save yet
 
 ## Listo cuando
@@ -53,5 +53,5 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 cd student-tasks\task-15-mini-firebase-app
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)

@@ -119,10 +119,6 @@ fn suggest(
     hits.into_iter().map(|(_, c)| c).take(14).collect()
 }
 
-pub fn declared_names(code: &str) -> Vec<(String, String)> {
-    declared_names_lang(code, crate::codelang::CodeLang::Java)
-}
-
 pub fn declared_names_lang(
     code: &str,
     lang: crate::codelang::CodeLang,
@@ -131,11 +127,11 @@ pub fn declared_names_lang(
         crate::codelang::CodeLang::Python => declared_python(code),
         crate::codelang::CodeLang::CSharp => declared_typed(
             code,
-            r"\b(string|int|bool|double|char|long|float|short|var|Console|Math)(\s*\[\s*\])?\s+([A-Za-z_][A-Za-z0-9_]*)",
+            r"\b(string|int|bool|double|char|long|float|short|var|Console|Math)\s*(\[\s*\])?\s+([A-Za-z_][A-Za-z0-9_]*)",
         ),
         crate::codelang::CodeLang::Java => declared_typed(
             code,
-            r"\b(String|int|boolean|double|char|long|float|short|Integer|Double|Boolean|Math|System)(\s*\[\s*\])?\s+([A-Za-z_][A-Za-z0-9_]*)",
+            r"\b(String|int|boolean|double|char|long|float|short|Integer|Double|Boolean|Math|System)\s*(\[\s*\])?\s+([A-Za-z_][A-Za-z0-9_]*)",
         ),
     }
 }
@@ -180,31 +176,6 @@ fn declared_typed(code: &str, pat: &str) -> Vec<(String, String)> {
                 continue;
             }
             out.push((name.to_string(), format!("{ty}{arr}")));
-        }
-    }
-    out
-}
-
-pub fn declared_before(code: &str, before_line: usize) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut seen = HashSet::new();
-    let decl = Regex::new(
-        r"\b(String|int|boolean|double|char|long|float|short)(\s*\[\s*\])?\s+([A-Za-z_][A-Za-z0-9_]*)",
-    )
-    .expect("decl regex");
-    for (i, line) in code.lines().enumerate() {
-        if i + 1 >= before_line {
-            continue;
-        }
-        let vis = line.find("//").map(|i| &line[..i]).unwrap_or(line);
-        for cap in decl.captures_iter(vis) {
-            let name = cap.get(3).unwrap().as_str();
-            if name == "variable" || name == "args" {
-                continue;
-            }
-            if seen.insert(name.to_string()) {
-                out.push(name.to_string());
-            }
         }
     }
     out

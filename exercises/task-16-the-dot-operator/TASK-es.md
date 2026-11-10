@@ -10,16 +10,16 @@ Esas acciones se llaman con un **punto** `.`
 ## Idea nueva: el punto
 
 ```java
-String name = "Ana";
-int size = name.length();
+String nombre = "Ana";
+int tamano = nombre.longitud();
 ```
 
 Qué pasa:
 
-1. `name` guarda el texto `"Ana"`.
+1. `nombre` guarda el texto `"Ana"`.
 2. El **punto** `.` significa: "usa algo que pertenece a esta variable".
-3. `length()` es una **acción** (un **método**) que cuenta los caracteres.
-4. Para `"Ana"`, `size` queda en `3`.
+3. `longitud()` es una **acción** (un **método**) que cuenta los caracteres.
+4. Para `"Ana"`, `tamano` queda en `3`.
 
 Así: `variable.metodo()`
 
@@ -28,23 +28,23 @@ Así: `variable.metodo()`
 
 ## Importante
 
-- Escribes los paréntesis `()` aunque no haya nada adentro: `length()`
+- Escribes los paréntesis `()` aunque no haya nada adentro: `longitud()`
 - Esto NO es matemática. El punto no es multiplicación.
-- Los `int` no usan `.length()` igual. Esta tarea es de `String`.
+- Los `int` no usan `.longitud()` igual. Esta tarea es de `String`.
 
 ## Dónde trabajar
-- Archivo: `Starter.java`
+- Archivo: `Starter-es.java`
 
 ## Pasos
 
-1. Crea un String `fullName` con tu nombre (ya sabes cómo).
-2. Crea int `letterCount` usando `.length()` en `fullName` (nuevo — mira el ejemplo).
-3. Crea un String `greeting`.
-4. Crea int `greetingSize` usando `.length()` en `greeting`.
+1. Crea un String `nombreCompleto` con tu nombre (ya sabes cómo).
+2. Crea int `numeroLetras` usando `.longitud()` en `nombreCompleto` (nuevo — mira el ejemplo).
+3. Crea un String `saludo`.
+4. Crea int `tamanoSaludo` usando `.longitud()` en `saludo`.
 5. El print ya está hecho. Revisa que los números tengan sentido.
 
 ## Listo cuando
-Hayas usado el punto `.` al menos dos veces con `.length()` y el programa corra.
+Hayas usado el punto `.` al menos dos veces con `.longitud()` y el programa corra.
 
 ## Cómo ejecutar
 
@@ -62,5 +62,5 @@ Sigue estos pasos. No ejecutes los comandos desde una carpeta cualquiera.
 cd student-tasks\task-16-the-dot-operator
 ```
 
-### 3) Compila: `javac Starter.java`
-### 4) Ejecuta: `java Starter` (no `java Starter.java`)
+### 3) Compila: `javac Starter-es.java`
+### 4) Ejecuta: `java Starter` (no `java Starter-es.java`)
