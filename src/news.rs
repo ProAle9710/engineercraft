@@ -9,6 +9,19 @@ pub struct Release {
 /// Añade un bloque arriba al publicar (versión = CARGO_PKG_VERSION).
 pub const RELEASES: &[Release] = &[
     Release {
+        version: "0.2.7",
+        es: &[
+            "Los programas con mucha salida ya no se marcan como Timeout por error.",
+            "Al salir del examen vuelves al ejercicio en el que estabas.",
+            "Actualizador más robusto: tiempo límite, tope de tamaño y descarga en carpeta privada.",
+        ],
+        en: &[
+            "Programs with large output are no longer wrongly reported as Timeout.",
+            "Leaving the exam returns you to the exercise you were on.",
+            "Sturdier updater: timeout, size cap and download to a private folder.",
+        ],
+    },
+    Release {
         version: "0.2.6",
         es: &[
             "Examen final (tarea 47): en su propia sección, con modo examen que oculta ejercicios y autocompletado.",
