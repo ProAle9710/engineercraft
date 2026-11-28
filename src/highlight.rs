@@ -74,13 +74,21 @@ fn tokenize_line(
         let ch = chars[i];
         if lang == CodeLang::Python && ch == '#' {
             let comment: String = chars[i..].iter().collect();
-            let color = if comment.contains("TODO") { p.todo } else { p.cm };
+            let color = if comment.contains("TODO") {
+                p.todo
+            } else {
+                p.cm
+            };
             append(job, &comment, color, bg, underline, &font);
             break;
         }
         if ch == '/' && i + 1 < chars.len() && chars[i + 1] == '/' {
             let comment: String = chars[i..].iter().collect();
-            let color = if comment.contains("TODO") { p.todo } else { p.cm };
+            let color = if comment.contains("TODO") {
+                p.todo
+            } else {
+                p.cm
+            };
             append(job, &comment, color, bg, underline, &font);
             break;
         }
@@ -163,7 +171,14 @@ fn tokenize_line(
     }
 }
 
-fn append(job: &mut LayoutJob, text: &str, color: Color32, bg: Color32, underline: Stroke, font: &FontId) {
+fn append(
+    job: &mut LayoutJob,
+    text: &str,
+    color: Color32,
+    bg: Color32,
+    underline: Stroke,
+    font: &FontId,
+) {
     job.append(
         text,
         0.0,
@@ -189,21 +204,76 @@ fn is_keyword(s: &str, lang: CodeLang) -> bool {
     match lang {
         CodeLang::Python => matches!(
             s,
-            "if" | "else" | "elif" | "for" | "while" | "return" | "def" | "class" | "import"
-                | "from" | "True" | "False" | "None" | "break" | "continue" | "in" | "not" | "and"
-                | "or" | "pass" | "lambda" | "try" | "except"
+            "if" | "else"
+                | "elif"
+                | "for"
+                | "while"
+                | "return"
+                | "def"
+                | "class"
+                | "import"
+                | "from"
+                | "True"
+                | "False"
+                | "None"
+                | "break"
+                | "continue"
+                | "in"
+                | "not"
+                | "and"
+                | "or"
+                | "pass"
+                | "lambda"
+                | "try"
+                | "except"
         ),
         CodeLang::CSharp => matches!(
             s,
-            "public" | "class" | "static" | "void" | "if" | "else" | "for" | "while" | "return"
-                | "new" | "true" | "false" | "null" | "break" | "continue" | "using" | "namespace"
-                | "this" | "var" | "try" | "catch"
+            "public"
+                | "class"
+                | "static"
+                | "void"
+                | "if"
+                | "else"
+                | "for"
+                | "while"
+                | "return"
+                | "new"
+                | "true"
+                | "false"
+                | "null"
+                | "break"
+                | "continue"
+                | "using"
+                | "namespace"
+                | "this"
+                | "var"
+                | "try"
+                | "catch"
         ),
         CodeLang::Java => matches!(
             s,
-            "public" | "class" | "static" | "void" | "if" | "else" | "for" | "while" | "return"
-                | "new" | "true" | "false" | "null" | "break" | "continue" | "package" | "import"
-                | "this" | "final" | "try" | "catch"
+            "public"
+                | "class"
+                | "static"
+                | "void"
+                | "if"
+                | "else"
+                | "for"
+                | "while"
+                | "return"
+                | "new"
+                | "true"
+                | "false"
+                | "null"
+                | "break"
+                | "continue"
+                | "package"
+                | "import"
+                | "this"
+                | "final"
+                | "try"
+                | "catch"
         ),
     }
 }
@@ -213,12 +283,29 @@ fn is_type(s: &str, lang: CodeLang) -> bool {
         CodeLang::Python => false,
         CodeLang::CSharp => matches!(
             s,
-            "string" | "int" | "bool" | "double" | "char" | "byte" | "long" | "float" | "short"
-                | "Console" | "Math"
+            "string"
+                | "int"
+                | "bool"
+                | "double"
+                | "char"
+                | "byte"
+                | "long"
+                | "float"
+                | "short"
+                | "Console"
+                | "Math"
         ),
         CodeLang::Java => matches!(
             s,
-            "String" | "int" | "boolean" | "double" | "char" | "byte" | "long" | "float" | "short"
+            "String"
+                | "int"
+                | "boolean"
+                | "double"
+                | "char"
+                | "byte"
+                | "long"
+                | "float"
+                | "short"
                 | "Math"
         ),
     }

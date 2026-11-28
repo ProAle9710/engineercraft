@@ -21,7 +21,6 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ConsoleKind {
     Idle,
@@ -93,6 +92,7 @@ pub struct EngineerCraft {
     practice_hint: String,
     exam: bool,
     exam_confirm: Option<usize>,
+    pre_exam: usize,
     snap_line: Option<usize>,
     lang: Lang,
     lang_anim: Option<LangAnim>,
@@ -147,16 +147,14 @@ impl EngineerCraft {
         theme::apply(&cc.egui_ctx, theme::Palette::get(progress.dark));
         let selected = catalog
             .iter()
-            .position(|e| e.id == progress.last_exercise)
+            .position(|e| e.id == progress.last_exercise && !e.is_exam())
+            .or_else(|| catalog.iter().position(|e| !e.is_free() && !e.is_exam()))
             .or_else(|| catalog.iter().position(|e| !e.is_free()))
             .unwrap_or(0);
         let mut code = catalog
             .get(selected)
             .map(|ex| {
-                catalog::body_from_draft(
-                    ex,
-                    catalog::draft_of(&progress, code_lang, lang, &ex.id),
-                )
+                catalog::body_from_draft(ex, catalog::draft_of(&progress, code_lang, lang, &ex.id))
             })
             .unwrap_or_default();
         let full_file = progress.full_file;
@@ -178,7 +176,12 @@ impl EngineerCraft {
             selected,
             code,
             filter: String::new(),
-            console: tr(lang, "Completa los TODO y pulsa CORRER  ·  F10 paso a paso", "Fill the TODOs and press RUN  ·  F10 to step").into(),
+            console: tr(
+                lang,
+                "Completa los TODO y pulsa CORRER  ·  F10 paso a paso",
+                "Fill the TODOs and press RUN  ·  F10 to step",
+            )
+            .into(),
             console_kind: ConsoleKind::Idle,
             output_lines: Vec::new(),
             error_cards: Vec::new(),
@@ -232,6 +235,7 @@ impl EngineerCraft {
             show_news,
             exam: false,
             exam_confirm: None,
+            pre_exam: 0,
             show_settings: false,
         }
     }
@@ -255,8 +259,12 @@ impl EngineerCraft {
                     self.update_busy = false;
                     self.update_pending = None;
                     self.update_msg = Some(
-                        tr(self.lang, "Instalador abierto (UAC)", "Installer opened (UAC)")
-                            .into(),
+                        tr(
+                            self.lang,
+                            "Instalador abierto (UAC)",
+                            "Installer opened (UAC)",
+                        )
+                        .into(),
                     );
                 }
                 update::Event::Done => {
@@ -290,7 +298,7 @@ impl EngineerCraft {
     }
 
     fn advanced(&self) -> bool {
-        self.is_free() || self.full_file
+        self.exam || self.is_free() || self.full_file
     }
 
     fn full_source(&self) -> String {
@@ -332,7 +340,10 @@ impl EngineerCraft {
                 self.code = catalog::body_of(ex, &self.code);
             }
             self.full_file = false;
-            self.cursor_bytes = self.cursor_bytes.saturating_sub(prefix_len).min(self.code.len());
+            self.cursor_bytes = self
+                .cursor_bytes
+                .saturating_sub(prefix_len)
+                .min(self.code.len());
             self.practice_hint = self.code_lang.todo_hint(self.lang).into();
         }
         self.progress.full_file = self.full_file;
@@ -825,14 +836,10 @@ impl EngineerCraft {
             .fixed_pos(screen.min)
             .interactable(false)
             .show(ctx, |ui| {
-                ui.painter().rect_filled(
-                    screen,
-                    0.0,
-                    {
-                        let f = pal().fade;
-                        Color32::from_rgba_unmultiplied(f.r(), f.g(), f.b(), a)
-                    },
-                );
+                ui.painter().rect_filled(screen, 0.0, {
+                    let f = pal().fade;
+                    Color32::from_rgba_unmultiplied(f.r(), f.g(), f.b(), a)
+                });
             });
         if wave > 0.2 {
             let pos = screen.center() - Vec2::new(120.0, 16.0);
@@ -860,7 +867,9 @@ impl EngineerCraft {
         self.persist_draft();
         self.selected = index;
         let ex = &self.catalog[index];
-        self.progress.last_exercise = ex.id.clone();
+        if !self.exam {
+            self.progress.last_exercise = ex.id.clone();
+        }
         self.progress.save();
         self.code = catalog::body_from_draft(
             ex,
@@ -901,15 +910,20 @@ impl EngineerCraft {
             } else {
                 ex.body.clone()
             };
-            self.progress.drafts.remove(
-                &self.code_lang.localized_draft_key(self.lang, &id),
-            );
+            self.progress
+                .drafts
+                .remove(&self.code_lang.localized_draft_key(self.lang, &id));
             self.progress.save();
             self.error_line = None;
             self.error_lines.clear();
             self.error_cards.clear();
             self.output_lines.clear();
-            self.console = tr(self.lang, "Plantilla original restaurada.", "Original template restored.").into();
+            self.console = tr(
+                self.lang,
+                "Plantilla original restaurada.",
+                "Original template restored.",
+            )
+            .into();
             self.console_kind = ConsoleKind::Idle;
             self.pending_cursor = Some(practice::first_write_cursor(&self.code));
             self.mark_dirty();
@@ -1039,7 +1053,8 @@ impl EngineerCraft {
                     self.debug_exec_line = None;
                     self.debug_busy = false;
                     self.console_kind = ConsoleKind::Ok;
-                    self.console = tr(self.lang, "El programa terminó", "The program finished").into();
+                    self.console =
+                        tr(self.lang, "El programa terminó", "The program finished").into();
                     self.output_lines = stdout_lines(&output);
                     self.show_result = true;
                 }
@@ -1131,6 +1146,17 @@ impl EngineerCraft {
                             .clicked()
                         {
                             self.exam = false;
+                            let prev = if self.pre_exam < self.catalog.len()
+                                && !self.catalog[self.pre_exam].is_exam()
+                            {
+                                self.pre_exam
+                            } else {
+                                self.catalog
+                                    .iter()
+                                    .position(|e| !e.is_free() && !e.is_exam())
+                                    .unwrap_or(0)
+                            };
+                            self.select(prev);
                         }
                     });
             }
@@ -1144,7 +1170,8 @@ impl EngineerCraft {
             .frame(
                 Frame::window(&ctx.style())
                     .fill(pal().panel)
-                    .stroke(hair(pal().warn)),
+                    .stroke(hair(pal().warn))
+                    .inner_margin(Margin::same(22)),
             )
             .show(ctx, |ui| {
                 ui.set_width(360.0);
@@ -1167,8 +1194,15 @@ impl EngineerCraft {
                         )
                         .clicked()
                     {
+                        self.pre_exam = self.selected;
                         self.exam = true;
                         self.exam_confirm = None;
+                        // Empezar el examen limpio: descarta el borrador previo.
+                        let key = self.code_lang.localized_draft_key(self.lang, &self.catalog[idx].id);
+                        self.progress.drafts.remove(&key);
+                        if idx == self.selected {
+                            self.code = self.catalog[idx].body.clone();
+                        }
                         self.select(idx);
                     }
                     if ui
@@ -1218,14 +1252,11 @@ impl EngineerCraft {
                             .size(10.0)
                             .color(pal().warn),
                     );
-                    ui.with_layout(
-                        egui::Layout::right_to_left(egui::Align::Center),
-                        |ui| {
-                            if self.debug_busy {
-                                ui.add(egui::Spinner::new().size(10.0));
-                            }
-                        },
-                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if self.debug_busy {
+                            ui.add(egui::Spinner::new().size(10.0));
+                        }
+                    });
                 });
                 ui.add_space(6.0);
                 if self.debug_watch.is_empty() && !self.debug_busy {
@@ -1235,8 +1266,8 @@ impl EngineerCraft {
                             "Aún no hay variables. Pulsa F10.",
                             "No variables yet. Press F10.",
                         ))
-                            .size(13.0)
-                            .color(pal().muted),
+                        .size(13.0)
+                        .color(pal().muted),
                     );
                     return;
                 }
@@ -1267,7 +1298,11 @@ impl EngineerCraft {
                                                 RichText::new(format!("{}:{}", w.name, w.value))
                                                     .monospace()
                                                     .size(14.0)
-                                                    .color(if hot { pal().warn } else { pal().text }),
+                                                    .color(if hot {
+                                                        pal().warn
+                                                    } else {
+                                                        pal().text
+                                                    }),
                                             )
                                             .wrap(),
                                         );
@@ -1311,10 +1346,7 @@ impl EngineerCraft {
             let mut open = true;
             let screen = ctx.screen_rect();
             let lang = self.lang;
-            egui::Window::new(format!(
-                "{} {name}",
-                tr(lang, "Historial de", "History of")
-            ))
+            egui::Window::new(format!("{} {name}", tr(lang, "Historial de", "History of")))
                 .id(egui::Id::new(("debug_hist", name.clone())))
                 .open(&mut open)
                 .resizable(true)
@@ -1378,7 +1410,9 @@ impl EngineerCraft {
         let focused = ctx.input(|i| i.focused);
         let lost_focus = self.window_focused && !focused;
         self.window_focused = focused;
-        let due = self.dirty_at.is_some_and(|t| t.elapsed() >= Duration::from_millis(600));
+        let due = self
+            .dirty_at
+            .is_some_and(|t| t.elapsed() >= Duration::from_millis(600));
         let unsaved = match (self.dirty_at, self.saved_at) {
             (Some(d), Some(s)) => d > s,
             (Some(_), None) => true,
@@ -1459,11 +1493,19 @@ impl EngineerCraft {
                         "Instala Python 3 y pulsa AJUSTES o YA LO INSTALÉ.",
                     ),
                     CodeLang::CSharp => (
-                        tr(self.lang, "No encuentro el SDK de .NET", "Cannot find the .NET SDK"),
+                        tr(
+                            self.lang,
+                            "No encuentro el SDK de .NET",
+                            "Cannot find the .NET SDK",
+                        ),
                         "Instala .NET SDK y pulsa YA LO INSTALÉ.",
                     ),
                     CodeLang::Java => (
-                        tr(self.lang, "No encuentro javac/java", "Cannot find javac/java"),
+                        tr(
+                            self.lang,
+                            "No encuentro javac/java",
+                            "Cannot find javac/java",
+                        ),
                         "Instala un JDK y reinicia EngineerCraft.",
                     ),
                 };
@@ -1483,7 +1525,11 @@ impl EngineerCraft {
                 self.error_cards = errors;
                 self.output_lines.clear();
             }
-            Outcome::RuntimeError { line, message, stdout } => {
+            Outcome::RuntimeError {
+                line,
+                message,
+                stdout,
+            } => {
                 self.console_kind = ConsoleKind::Err;
                 let line = line.map(|n| self.map_line(n));
                 self.error_lines = line.into_iter().collect();
@@ -1507,7 +1553,12 @@ impl EngineerCraft {
             }
             Outcome::FailedChecks { stdout, missing } => {
                 self.console_kind = ConsoleKind::Err;
-                self.console = tr(self.lang, "Compiló, pero la salida no es la esperada", "Compiled, but output is wrong").into();
+                self.console = tr(
+                    self.lang,
+                    "Compiló, pero la salida no es la esperada",
+                    "Compiled, but output is wrong",
+                )
+                .into();
                 self.error_cards = missing
                     .into_iter()
                     .map(|m| Diag {
@@ -1629,7 +1680,8 @@ impl EngineerCraft {
         }
         let prefix = complete::current_prefix(&self.code, self.cursor_bytes, self.code_lang);
         self.completion_start = prefix.start;
-        self.completions = complete::matching_forced(&prefix, &self.code, self.lang, self.code_lang);
+        self.completions =
+            complete::matching_forced(&prefix, &self.code, self.lang, self.code_lang);
         self.completion_open = !self.completions.is_empty();
         self.completion_sel = 0;
     }
@@ -1657,7 +1709,8 @@ impl EngineerCraft {
             self.completion_open = false;
             return;
         };
-        let (next, caret) = complete::apply(&self.code, self.completion_start, self.cursor_bytes, &item);
+        let (next, caret) =
+            complete::apply(&self.code, self.completion_start, self.cursor_bytes, &item);
         self.code = next;
         self.cursor_bytes = caret;
         self.pending_cursor = Some(caret);
@@ -1689,14 +1742,14 @@ impl eframe::App for EngineerCraft {
                 .min_width(170.0)
                 .frame(Frame::NONE.fill(pal().panel).stroke(hair(pal().line)))
                 .show(ctx, |ui| self.sidebar(ui));
-
-            egui::SidePanel::right("brief")
-                .resizable(true)
-                .default_width(320.0)
-                .min_width(180.0)
-                .frame(Frame::NONE.fill(pal().panel).stroke(hair(pal().line)))
-                .show(ctx, |ui| self.brief(ui));
         }
+
+        egui::SidePanel::right("brief")
+            .resizable(true)
+            .default_width(320.0)
+            .min_width(180.0)
+            .frame(Frame::NONE.fill(pal().panel).stroke(hair(pal().line)))
+            .show(ctx, |ui| self.brief(ui));
 
         if self.show_result {
             egui::TopBottomPanel::bottom("result")
@@ -1794,15 +1847,15 @@ impl EngineerCraft {
                                         .color(pal().warn),
                                 );
                             } else if let Some(p) = &self.update_pending {
-                                let label = format!(
-                                    "{} v{}",
-                                    tr(lang, "ACTUALIZAR", "UPDATE"),
-                                    p.version
-                                );
+                                let label =
+                                    format!("{} v{}", tr(lang, "ACTUALIZAR", "UPDATE"), p.version);
                                 if ui
                                     .add(
                                         egui::Button::new(
-                                            RichText::new(label).monospace().size(11.0).color(pal().bg),
+                                            RichText::new(label)
+                                                .monospace()
+                                                .size(11.0)
+                                                .color(pal().bg),
                                         )
                                         .fill(pal().accent)
                                         .stroke(Stroke::NONE),
@@ -1828,8 +1881,7 @@ impl EngineerCraft {
                             .color(pal().dim),
                         );
                         let bar = ui.available_width().min(220.0);
-                        let (rect, _) =
-                            ui.allocate_exact_size(Vec2::new(bar, 3.0), Sense::hover());
+                        let (rect, _) = ui.allocate_exact_size(Vec2::new(bar, 3.0), Sense::hover());
                         ui.painter().rect_filled(rect, 0.0, pal().accent_dim);
                         let mut fill = rect;
                         fill.set_width(rect.width() * ratio);
@@ -1853,15 +1905,14 @@ impl EngineerCraft {
                             .jdk
                             .as_ref()
                             .map(|t| t.label.clone())
-                            .unwrap_or_else(|| {
-                                tr(lang, "sin toolchain", "no toolchain").into()
-                            });
-                        ui.label(
-                            RichText::new(tool)
-                                .monospace()
-                                .size(11.0)
-                                .color(if self.jdk.is_some() { pal().ok } else { pal().err }),
-                        );
+                            .unwrap_or_else(|| tr(lang, "sin toolchain", "no toolchain").into());
+                        ui.label(RichText::new(tool).monospace().size(11.0).color(
+                            if self.jdk.is_some() {
+                                pal().ok
+                            } else {
+                                pal().err
+                            },
+                        ));
                         ui.add_space(8.0);
                         if ui
                             .add(
@@ -1886,6 +1937,7 @@ impl EngineerCraft {
                 });
                 ui.add_space(8.0);
                 ui.horizontal_wrapped(|ui| {
+                    if !self.exam {
                         for cl in CodeLang::ALL {
                             let on = self.code_lang == cl;
                             if ui
@@ -1901,7 +1953,11 @@ impl EngineerCraft {
                                     } else {
                                         Color32::TRANSPARENT
                                     })
-                                    .stroke(hair(if on { pal().accent } else { pal().line })),
+                                    .stroke(hair(if on {
+                                        pal().accent
+                                    } else {
+                                        pal().line
+                                    })),
                                 )
                                 .clicked()
                             {
@@ -1909,11 +1965,18 @@ impl EngineerCraft {
                             }
                         }
                         ui.add_space(12.0);
-                        let lang_btn = if lang == Lang::Es { "ES · en" } else { "es · EN" };
+                        let lang_btn = if lang == Lang::Es {
+                            "ES · en"
+                        } else {
+                            "es · EN"
+                        };
                         if ui
                             .add(
                                 egui::Button::new(
-                                    RichText::new(lang_btn).monospace().size(11.0).color(pal().text),
+                                    RichText::new(lang_btn)
+                                        .monospace()
+                                        .size(11.0)
+                                        .color(pal().text),
                                 )
                                 .fill(if self.lang_anim.is_some() {
                                     pal().accent_dim
@@ -1935,8 +1998,16 @@ impl EngineerCraft {
                                     .size(11.0)
                                     .color(if adv_on { pal().bg } else { pal().dim }),
                             )
-                            .fill(if adv_on { pal().accent } else { Color32::TRANSPARENT })
-                            .stroke(hair(if adv_on { pal().accent } else { pal().line })),
+                            .fill(if adv_on {
+                                pal().accent
+                            } else {
+                                Color32::TRANSPARENT
+                            })
+                            .stroke(hair(if adv_on {
+                                pal().accent
+                            } else {
+                                pal().line
+                            })),
                         );
                         let simple = ui.add_enabled(
                             !self.is_free(),
@@ -1951,7 +2022,11 @@ impl EngineerCraft {
                             } else {
                                 pal().accent
                             })
-                            .stroke(hair(if adv_on { pal().line } else { pal().accent })),
+                            .stroke(hair(if adv_on {
+                                pal().line
+                            } else {
+                                pal().accent
+                            })),
                         );
                         if simple.clicked() {
                             self.set_full_file(false);
@@ -1959,181 +2034,189 @@ impl EngineerCraft {
                         if adv.clicked() {
                             self.set_full_file(true);
                         }
-                        ui.add_space(12.0);
-                        let run_label = if self.running {
-                            tr(lang, "COMPILANDO", "COMPILING")
+                    }
+                    ui.add_space(12.0);
+                    let run_label = if self.running {
+                        tr(lang, "COMPILANDO", "COMPILING")
+                    } else {
+                        tr(lang, "CORRER  F5", "RUN  F5")
+                    };
+                    let run = ui.add_enabled(
+                        !self.running && self.current().is_some() && self.tool_ready(),
+                        egui::Button::new(
+                            RichText::new(run_label)
+                                .monospace()
+                                .size(12.0)
+                                .color(pal().bg),
+                        )
+                        .fill(pal().accent)
+                        .stroke(Stroke::NONE),
+                    );
+                    if run.clicked() {
+                        self.run();
+                    }
+                    let debugging = self.debug_tx.is_some();
+                    if debugging {
+                        let step_label = if self.debug_busy {
+                            tr(lang, "CARGANDO…", "LOADING…")
                         } else {
-                            tr(lang, "CORRER  F5", "RUN  F5")
+                            tr(lang, "SIGUIENTE  F10", "NEXT  F10")
                         };
-                        let run = ui.add_enabled(
-                            !self.running && self.current().is_some() && self.tool_ready(),
-                            egui::Button::new(
-                                RichText::new(run_label).monospace().size(12.0).color(pal().bg),
+                        if ui
+                            .add_enabled(
+                                !self.debug_busy,
+                                egui::Button::new(
+                                    RichText::new(step_label)
+                                        .monospace()
+                                        .size(11.0)
+                                        .color(pal().bg),
+                                )
+                                .fill(pal().warn)
+                                .stroke(Stroke::NONE),
                             )
-                            .fill(pal().accent)
-                            .stroke(Stroke::NONE),
-                        );
-                        if run.clicked() {
-                            self.run();
+                            .clicked()
+                        {
+                            self.debug_step();
                         }
-                        let debugging = self.debug_tx.is_some();
-                        if debugging {
-                            let step_label = if self.debug_busy {
-                                tr(lang, "CARGANDO…", "LOADING…")
-                            } else {
-                                tr(lang, "SIGUIENTE  F10", "NEXT  F10")
-                            };
-                            if ui
-                                .add_enabled(
-                                    !self.debug_busy,
-                                    egui::Button::new(
-                                        RichText::new(step_label).monospace().size(11.0).color(pal().bg),
-                                    )
-                                    .fill(pal().warn)
-                                    .stroke(Stroke::NONE),
-                                )
-                                .clicked()
-                            {
-                                self.debug_step();
-                            }
-                            if ui
-                                .add(
-                                    egui::Button::new(
-                                        RichText::new(tr(lang, "DETENER", "STOP")).monospace().size(11.0).color(pal().text),
-                                    )
-                                    .fill(Color32::TRANSPARENT)
-                                    .stroke(hair(pal().err)),
-                                )
-                                .clicked()
-                            {
-                                self.stop_debug();
-                                if !self.advanced() {
-                                    self.show_result = false;
-                                }
-                            }
-                        } else if ui
+                        if ui
                             .add(
                                 egui::Button::new(
-                                    RichText::new(tr(lang, "PASO A PASO  F10", "STEP  F10"))
+                                    RichText::new(tr(lang, "DETENER", "STOP"))
                                         .monospace()
                                         .size(11.0)
                                         .color(pal().text),
                                 )
                                 .fill(Color32::TRANSPARENT)
-                                .stroke(hair(pal().accent)),
+                                .stroke(hair(pal().err)),
                             )
                             .clicked()
                         {
-                            self.start_debug();
+                            self.stop_debug();
+                            if !self.advanced() {
+                                self.show_result = false;
+                            }
                         }
-                        if ui
-                            .add(
-                                egui::Button::new(
-                                    RichText::new(tr(lang, "RESTAURAR", "RESET")).monospace().size(11.0).color(pal().dim),
-                                )
-                                .fill(Color32::TRANSPARENT)
-                                .stroke(hair(pal().line)),
+                    } else if ui
+                        .add(
+                            egui::Button::new(
+                                RichText::new(tr(lang, "PASO A PASO  F10", "STEP  F10"))
+                                    .monospace()
+                                    .size(11.0)
+                                    .color(pal().text),
                             )
-                            .clicked()
-                        {
-                            self.reset_starter();
-                        }
+                            .fill(Color32::TRANSPARENT)
+                            .stroke(hair(pal().accent)),
+                        )
+                        .clicked()
+                    {
+                        self.start_debug();
+                    }
+                    if ui
+                        .add(
+                            egui::Button::new(
+                                RichText::new(tr(lang, "RESTAURAR", "RESET"))
+                                    .monospace()
+                                    .size(11.0)
+                                    .color(pal().dim),
+                            )
+                            .fill(Color32::TRANSPARENT)
+                            .stroke(hair(pal().line)),
+                        )
+                        .clicked()
+                    {
+                        self.reset_starter();
+                    }
                 });
             });
     }
 
     fn sidebar(&mut self, ui: &mut Ui) {
-                Frame::NONE
-                    .fill(pal().panel)
-                    .inner_margin(Margin::symmetric(14, 14))
+        Frame::NONE
+            .fill(pal().panel)
+            .inner_margin(Margin::symmetric(14, 14))
+            .show(ui, |ui| {
+                ui.set_min_height(ui.available_height());
+                ui.set_width(ui.available_width());
+                ui.label(
+                    RichText::new(tr(self.lang, "02 / EJERCICIOS", "02 / EXERCISES"))
+                        .monospace()
+                        .size(10.0)
+                        .color(pal().accent),
+                );
+                ui.add_space(8.0);
+                ui.add(
+                    TextEdit::singleline(&mut self.filter)
+                        .hint_text(tr(self.lang, "filtrar", "filter"))
+                        .font(FontId::monospace(12.0))
+                        .desired_width(f32::INFINITY),
+                );
+                ui.add_space(8.0);
+
+                if let Some(err) = &self.load_error {
+                    ui.colored_label(pal().err, err);
+                    return;
+                }
+                if !self.tool_ready() {
+                    ui.add_space(8.0);
+                    ui.label(
+                        RichText::new(tr(
+                            self.lang,
+                            "Instala el lenguaje para ver los ejercicios.",
+                            "Install the language to see the exercises.",
+                        ))
+                        .color(pal().err)
+                        .size(13.0),
+                    );
+                    return;
+                }
+
+                let filter = self.filter.to_ascii_lowercase();
+                let mut last_level = 0u8;
+                let mut click = None;
+                ScrollArea::vertical()
+                    .id_salt("exercise_list")
+                    .auto_shrink([false, false])
                     .show(ui, |ui| {
-                        ui.set_min_height(ui.available_height());
-                        ui.set_width(ui.available_width());
-                        ui.label(
-                            RichText::new(tr(self.lang, "02 / EJERCICIOS", "02 / EXERCISES"))
-                                .monospace()
-                                .size(10.0)
-                                .color(pal().accent),
-                        );
-                        ui.add_space(8.0);
-                        ui.add(
-                            TextEdit::singleline(&mut self.filter)
-                                .hint_text(tr(self.lang, "filtrar", "filter"))
-                                .font(FontId::monospace(12.0))
-                                .desired_width(f32::INFINITY),
-                        );
-                        ui.add_space(8.0);
-
-                        if let Some(err) = &self.load_error {
-                            ui.colored_label(pal().err, err);
-                            return;
-                        }
-                        if !self.tool_ready() {
-                            ui.add_space(8.0);
-                            ui.label(
-                                RichText::new(tr(
-                                    self.lang,
-                                    "Instala el lenguaje para ver los ejercicios.",
-                                    "Install the language to see the exercises.",
-                                ))
-                                .color(pal().err)
-                                .size(13.0),
-                            );
-                            return;
-                        }
-
-                        let filter = self.filter.to_ascii_lowercase();
-                        let mut last_level = 0u8;
-                        let mut click = None;
-                        ScrollArea::vertical()
-                            .id_salt("exercise_list")
-                            .auto_shrink([false, false])
-                            .show(ui, |ui| {
-                                for (idx, ex) in self.catalog.iter().enumerate() {
-                                    if !filter.is_empty() {
-                                        let hay = format!(
-                                            "{} {} {}",
-                                            ex.id,
-                                            ex.title_es,
-                                            ex.title_en
-                                        )
-                                        .to_ascii_lowercase();
-                                        if !hay.contains(&filter) {
-                                            continue;
-                                        }
-                                    }
-                                    if ex.level != last_level {
-                                        ui.add_space(10.0);
-                                        ui.label(
-                                            RichText::new(format!(
-                                                "{} {}  ·  {}",
-                                                tr(self.lang, "NIVEL", "LEVEL"),
-                                                ex.level,
-                                                ex.level_name(self.lang)
-                                            ))
-                                            .monospace()
-                                            .size(10.0)
-                                            .color(pal().muted),
-                                        );
-                                        ui.add_space(4.0);
-                                        last_level = ex.level;
-                                    }
-                                    let done = self.progress.is_complete(self.code_lang, &ex.id);
-                                    let selected = idx == self.selected;
-                                    let row = exercise_row(ui, ex, done, selected, self.lang);
-                                    if row.clicked() {
-                                        click = Some(idx);
-                                    }
+                        for (idx, ex) in self.catalog.iter().enumerate() {
+                            if !filter.is_empty() {
+                                let hay = format!("{} {} {}", ex.id, ex.title_es, ex.title_en)
+                                    .to_ascii_lowercase();
+                                if !hay.contains(&filter) {
+                                    continue;
                                 }
-                            });
-                        if let Some(idx) = click {
-                            if self.catalog[idx].id == "47" && !self.exam {
-                                self.exam_confirm = Some(idx);
-                            } else {
-                                self.select(idx);
+                            }
+                            if ex.level != last_level {
+                                ui.add_space(10.0);
+                                ui.label(
+                                    RichText::new(format!(
+                                        "{} {}  ·  {}",
+                                        tr(self.lang, "NIVEL", "LEVEL"),
+                                        ex.level,
+                                        ex.level_name(self.lang)
+                                    ))
+                                    .monospace()
+                                    .size(10.0)
+                                    .color(pal().muted),
+                                );
+                                ui.add_space(4.0);
+                                last_level = ex.level;
+                            }
+                            let done = self.progress.is_complete(self.code_lang, &ex.id);
+                            let selected = idx == self.selected;
+                            let row = exercise_row(ui, ex, done, selected, self.lang);
+                            if row.clicked() {
+                                click = Some(idx);
                             }
                         }
                     });
+                if let Some(idx) = click {
+                    if self.catalog[idx].is_exam() && !self.exam {
+                        self.exam_confirm = Some(idx);
+                    } else {
+                        self.select(idx);
+                    }
+                }
+            });
     }
 
     fn requirements_panel(&mut self, ui: &mut Ui) {
@@ -2164,17 +2247,25 @@ impl EngineerCraft {
                         .color(pal().muted),
                 );
                 if ui
-                    .link(RichText::new(g.official_label).color(pal().accent).size(14.0))
+                    .link(
+                        RichText::new(g.official_label)
+                            .color(pal().accent)
+                            .size(14.0),
+                    )
                     .clicked()
                 {
                     codelang::open_url(g.official);
                 }
                 ui.add_space(12.0);
                 ui.label(
-                    RichText::new(tr(self.lang, "Instalar en esta máquina", "Install on this machine"))
-                        .monospace()
-                        .size(11.0)
-                        .color(pal().muted),
+                    RichText::new(tr(
+                        self.lang,
+                        "Instalar en esta máquina",
+                        "Install on this machine",
+                    ))
+                    .monospace()
+                    .size(11.0)
+                    .color(pal().muted),
                 );
                 ui.label(
                     RichText::new(g.cmd)
@@ -2184,7 +2275,14 @@ impl EngineerCraft {
                 );
                 ui.add_space(8.0);
                 if ui
-                    .link(RichText::new(tr(self.lang, "Documentación de instalación ↗", "Install docs ↗")).color(pal().accent))
+                    .link(
+                        RichText::new(tr(
+                            self.lang,
+                            "Documentación de instalación ↗",
+                            "Install docs ↗",
+                        ))
+                        .color(pal().accent),
+                    )
                     .clicked()
                 {
                     codelang::open_url(g.docs);
@@ -2193,10 +2291,14 @@ impl EngineerCraft {
                 if ui
                     .add(
                         egui::Button::new(
-                            RichText::new(tr(self.lang, "YA LO INSTALÉ — DETECTAR", "I INSTALLED IT — DETECT"))
-                                .monospace()
-                                .size(12.0)
-                                .color(pal().bg),
+                            RichText::new(tr(
+                                self.lang,
+                                "YA LO INSTALÉ — DETECTAR",
+                                "I INSTALLED IT — DETECT",
+                            ))
+                            .monospace()
+                            .size(12.0)
+                            .color(pal().bg),
                         )
                         .fill(pal().accent),
                     )
@@ -2239,9 +2341,9 @@ impl EngineerCraft {
                                 "Ctrl+Espacio autocompleta  ·  Tab acepta",
                                 "Ctrl+Space to complete  ·  Tab accepts",
                             ))
-                                .monospace()
-                                .size(10.0)
-                                .color(pal().muted),
+                            .monospace()
+                            .size(10.0)
+                            .color(pal().muted),
                         );
                     });
                 });
@@ -2303,17 +2405,18 @@ impl EngineerCraft {
                                     },
                                 );
                             }
-                            let gutter = ui.add(Label::new(nums).selectable(false).sense(Sense::click()));
+                            let gutter =
+                                ui.add(Label::new(nums).selectable(false).sense(Sense::click()));
                             let rows = lines.max(24).max(1);
                             ui.add_space(8.0);
 
                             if let Some(byte) = self.pending_cursor.take() {
                                 let chars = self.code[..byte.min(self.code.len())].chars().count();
-                                let mut state =
-                                    TextEditState::load(ui.ctx(), self.editor_id).unwrap_or_default();
-                                state.cursor.set_char_range(Some(CCursorRange::one(
-                                    CCursor::new(chars),
-                                )));
+                                let mut state = TextEditState::load(ui.ctx(), self.editor_id)
+                                    .unwrap_or_default();
+                                state
+                                    .cursor
+                                    .set_char_range(Some(CCursorRange::one(CCursor::new(chars))));
                                 state.store(ui.ctx(), self.editor_id);
                             }
 
@@ -2350,18 +2453,14 @@ impl EngineerCraft {
                             }
                             if output.response.changed() && !self.running {
                                 let typed = ui.ctx().input(|i| {
-                                    i.events
-                                        .iter()
-                                        .any(|e| matches!(e, egui::Event::Text(_)))
+                                    i.events.iter().any(|e| matches!(e, egui::Event::Text(_)))
                                 });
                                 if typed {
-                                    if let Some((next, cur)) =
-                                        crate::pair::autoclose(
-                                            &self.code,
-                                            self.cursor_bytes,
-                                            self.code_lang,
-                                        )
-                                    {
+                                    if let Some((next, cur)) = crate::pair::autoclose(
+                                        &self.code,
+                                        self.cursor_bytes,
+                                        self.code_lang,
+                                    ) {
                                         self.code = next;
                                         self.cursor_bytes = cur;
                                         self.pending_cursor = Some(cur);
@@ -2444,10 +2543,7 @@ impl EngineerCraft {
                                         self.pending_cursor = Some(g.cursor);
                                     }
                                 }
-                                let line = practice::line_index(
-                                    &self.code,
-                                    self.cursor_bytes,
-                                );
+                                let line = practice::line_index(&self.code, self.cursor_bytes);
                                 if self.snap_line != Some(line) {
                                     self.snap_line = Some(line);
                                     let g = practice::on_arrive(
@@ -2465,13 +2561,12 @@ impl EngineerCraft {
                                         self.pending_cursor = Some(g.cursor);
                                     }
                                 } else {
-                                    self.practice_hint =
-                                        practice::hint_at(
-                                            &self.code,
-                                            self.cursor_bytes,
-                                            self.lang,
-                                            self.code_lang,
-                                        );
+                                    self.practice_hint = practice::hint_at(
+                                        &self.code,
+                                        self.cursor_bytes,
+                                        self.lang,
+                                        self.code_lang,
+                                    );
                                 }
                             }
                         });
@@ -2483,18 +2578,67 @@ impl EngineerCraft {
         let raw = self.advanced();
         let (kicker_color, kicker) = if raw {
             match self.console_kind {
-                ConsoleKind::Run => (pal().warn, tr(self.lang, "04 / CONSOLA  ·  COMPILANDO", "04 / CONSOLE  ·  COMPILING")),
-                ConsoleKind::Err => (pal().err, tr(self.lang, "04 / CONSOLA  ·  ERROR", "04 / CONSOLE  ·  ERROR")),
-                ConsoleKind::Debug => (pal().warn, tr(self.lang, "04 / CONSOLA  ·  DEBUG", "04 / CONSOLE  ·  DEBUG")),
+                ConsoleKind::Run => (
+                    pal().warn,
+                    tr(
+                        self.lang,
+                        "04 / CONSOLA  ·  COMPILANDO",
+                        "04 / CONSOLE  ·  COMPILING",
+                    ),
+                ),
+                ConsoleKind::Err => (
+                    pal().err,
+                    tr(
+                        self.lang,
+                        "04 / CONSOLA  ·  ERROR",
+                        "04 / CONSOLE  ·  ERROR",
+                    ),
+                ),
+                ConsoleKind::Debug => (
+                    pal().warn,
+                    tr(
+                        self.lang,
+                        "04 / CONSOLA  ·  DEBUG",
+                        "04 / CONSOLE  ·  DEBUG",
+                    ),
+                ),
                 _ => (pal().dim, tr(self.lang, "04 / CONSOLA", "04 / CONSOLE")),
             }
         } else {
             match self.console_kind {
                 ConsoleKind::Idle => (pal().dim, tr(self.lang, "04 / RESULTADO", "04 / RESULT")),
-                ConsoleKind::Run => (pal().warn, tr(self.lang, "04 / RESULTADO  ·  COMPILANDO", "04 / RESULT  ·  COMPILING")),
-                ConsoleKind::Ok => (pal().ok, tr(self.lang, "04 / RESULTADO  ·  CORRECTO", "04 / RESULT  ·  OK")),
-                ConsoleKind::Err => (pal().err, tr(self.lang, "04 / RESULTADO  ·  ERROR", "04 / RESULT  ·  ERROR")),
-                ConsoleKind::Debug => (pal().warn, tr(self.lang, "04 / RESULTADO  ·  DEBUG", "04 / RESULT  ·  DEBUG")),
+                ConsoleKind::Run => (
+                    pal().warn,
+                    tr(
+                        self.lang,
+                        "04 / RESULTADO  ·  COMPILANDO",
+                        "04 / RESULT  ·  COMPILING",
+                    ),
+                ),
+                ConsoleKind::Ok => (
+                    pal().ok,
+                    tr(
+                        self.lang,
+                        "04 / RESULTADO  ·  CORRECTO",
+                        "04 / RESULT  ·  OK",
+                    ),
+                ),
+                ConsoleKind::Err => (
+                    pal().err,
+                    tr(
+                        self.lang,
+                        "04 / RESULTADO  ·  ERROR",
+                        "04 / RESULT  ·  ERROR",
+                    ),
+                ),
+                ConsoleKind::Debug => (
+                    pal().warn,
+                    tr(
+                        self.lang,
+                        "04 / RESULTADO  ·  DEBUG",
+                        "04 / RESULT  ·  DEBUG",
+                    ),
+                ),
             }
         };
         let fill = if raw {
@@ -2518,7 +2662,13 @@ impl EngineerCraft {
                 } else {
                     pal()
                 };
-                ui.label(RichText::new(kicker).monospace().size(10.0).color(if !raw && self.console_kind == ConsoleKind::Err { err_p.err } else { kicker_color }));
+                ui.label(RichText::new(kicker).monospace().size(10.0).color(
+                    if !raw && self.console_kind == ConsoleKind::Err {
+                        err_p.err
+                    } else {
+                        kicker_color
+                    },
+                ));
                 ui.add_space(4.0);
                 if !self.console.is_empty() && !(raw && self.is_free()) {
                     ui.label(
@@ -2553,7 +2703,9 @@ impl EngineerCraft {
                                         .wrap(),
                                     );
                                     if !card.extra.is_empty() {
-                                        ui.label(RichText::new(&card.extra).color(inv.dim).size(13.0));
+                                        ui.label(
+                                            RichText::new(&card.extra).color(inv.dim).size(13.0),
+                                        );
                                     }
                                 });
                             ui.add_space(6.0);
@@ -2584,7 +2736,10 @@ impl EngineerCraft {
                                         ui.add(
                                             Label::new(
                                                 RichText::new(line)
-                                                    .font(FontId::new(15.0, FontFamily::Proportional))
+                                                    .font(FontId::new(
+                                                        15.0,
+                                                        FontFamily::Proportional,
+                                                    ))
                                                     .color(pal().text),
                                             )
                                             .wrap(),
@@ -2598,50 +2753,54 @@ impl EngineerCraft {
     }
 
     fn brief(&mut self, ui: &mut Ui) {
-                Frame::NONE
-                    .fill(pal().panel)
-                    .inner_margin(Margin::symmetric(16, 14))
-                    .show(ui, |ui| {
-                        ui.set_min_height(ui.available_height());
-                        ui.set_width(ui.available_width());
-                        ui.label(
-                            RichText::new(tr(self.lang, "05 / BRIEF", "05 / BRIEF"))
-                                .monospace()
-                                .size(10.0)
-                                .color(pal().accent),
-                        );
-                        ui.add_space(8.0);
-                        if let Some(ex) = self.current() {
-                            let brief = ex.brief(self.lang).to_string();
-                            let title = format!("{}  {}", ex.id, ex.title(self.lang));
-                            ui.label(
-                                RichText::new(title)
-                                    .font(FontId::new(16.0, FontFamily::Proportional))
-                                    .color(pal().text),
-                            );
-                            ui.add_space(4.0);
-                            ui.label(
-                                RichText::new(format!(
-                                    "{} {} · {}",
-                                    tr(self.lang, "NIVEL", "LEVEL"),
-                                    ex.level,
-                                    ex.level_name(self.lang)
-                                ))
-                                    .monospace()
-                                    .size(10.0)
-                                    .color(pal().dim),
-                            );
-                            ui.add_space(10.0);
-                            ScrollArea::vertical()
-                                .id_salt("brief_scroll")
-                                .auto_shrink([false, false])
-                                .show(ui, |ui| {
-                                    markdown::show(ui, &brief);
-                                });
-                        } else {
-                            ui.label(tr(self.lang, "No hay ejercicios cargados.", "No exercises loaded."));
-                        }
-                    });
+        Frame::NONE
+            .fill(pal().panel)
+            .inner_margin(Margin::symmetric(16, 14))
+            .show(ui, |ui| {
+                ui.set_min_height(ui.available_height());
+                ui.set_width(ui.available_width());
+                ui.label(
+                    RichText::new(tr(self.lang, "05 / BRIEF", "05 / BRIEF"))
+                        .monospace()
+                        .size(10.0)
+                        .color(pal().accent),
+                );
+                ui.add_space(8.0);
+                if let Some(ex) = self.current() {
+                    let brief = ex.brief(self.lang).to_string();
+                    let title = format!("{}  {}", ex.id, ex.title(self.lang));
+                    ui.label(
+                        RichText::new(title)
+                            .font(FontId::new(16.0, FontFamily::Proportional))
+                            .color(pal().text),
+                    );
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(format!(
+                            "{} {} · {}",
+                            tr(self.lang, "NIVEL", "LEVEL"),
+                            ex.level,
+                            ex.level_name(self.lang)
+                        ))
+                        .monospace()
+                        .size(10.0)
+                        .color(pal().dim),
+                    );
+                    ui.add_space(10.0);
+                    ScrollArea::vertical()
+                        .id_salt("brief_scroll")
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            markdown::show(ui, &brief);
+                        });
+                } else {
+                    ui.label(tr(
+                        self.lang,
+                        "No hay ejercicios cargados.",
+                        "No exercises loaded.",
+                    ));
+                }
+            });
     }
 
     fn completion_popup(&mut self, ctx: &Context) {
@@ -2670,7 +2829,11 @@ impl EngineerCraft {
                         ui.add_space(4.0);
                         for (i, item) in self.completions.iter().enumerate() {
                             let selected = i == self.completion_sel;
-                            let bg = if selected { pal().accent_dim } else { Color32::TRANSPARENT };
+                            let bg = if selected {
+                                pal().accent_dim
+                            } else {
+                                Color32::TRANSPARENT
+                            };
                             let (rect, resp) = ui.allocate_exact_size(
                                 Vec2::new(ui.available_width(), 22.0),
                                 Sense::click(),
@@ -2692,11 +2855,7 @@ impl EngineerCraft {
                             let r = ui.available_rect_before_wrap();
                             ui.painter().hline(r.x_range(), r.top(), hair(pal().line));
                             ui.add_space(6.0);
-                            ui.label(
-                                RichText::new(&item.doc)
-                                    .size(12.5)
-                                    .color(pal().text),
-                            );
+                            ui.label(RichText::new(&item.doc).size(12.5).color(pal().text));
                         }
                     });
             });
@@ -2747,10 +2906,18 @@ fn exercise_row(
                     Label::new(RichText::new(mark).monospace().color(mark_color)).selectable(false),
                 );
                 ui.add(
-                    Label::new(RichText::new(title).color(pal().text).size(12.5))
-                        .wrap()
-                        .selectable(false)
-                        .sense(Sense::click()),
+                    Label::new(
+                        RichText::new(title)
+                            .color(if ex.level == catalog::EXAM_LEVEL {
+                                pal().warn
+                            } else {
+                                pal().text
+                            })
+                            .size(12.5),
+                    )
+                    .wrap()
+                    .selectable(false)
+                    .sense(Sense::click()),
                 );
             });
         });
@@ -2763,7 +2930,10 @@ fn exercise_row(
 }
 
 fn compiler_msg(cards: &[Diag], line: usize) -> Option<&str> {
-    cards.iter().find(|c| c.line == line).map(|c| c.message.as_str())
+    cards
+        .iter()
+        .find(|c| c.line == line)
+        .map(|c| c.message.as_str())
 }
 
 fn line_at_galley(galley: &egui::Galley, origin: Pos2, pos: Pos2, code: &str) -> Option<usize> {
@@ -2814,7 +2984,9 @@ fn show_line_error(
     let galley = ui.fonts(|f| f.layout_job(job));
     let size = galley.size() + Vec2::new(20.0, 16.0);
     let rect = egui::Rect::from_min_size(pos, size);
-    let painter = ui.ctx().layer_painter(LayerId::new(Order::Foreground, egui::Id::new("line_err")));
+    let painter = ui
+        .ctx()
+        .layer_painter(LayerId::new(Order::Foreground, egui::Id::new("line_err")));
     painter.rect_filled(rect, 0.0, inv.bg);
     painter.galley(rect.min + Vec2::new(10.0, 6.0), galley, inv.text);
 }
@@ -2843,7 +3015,11 @@ fn paint_debug_line(ui: &Ui, galley: &egui::Galley, origin: Pos2, code: &str, li
         Pos2::new(ui.max_rect().right(), y0 + h),
     );
     let painter = ui.painter();
-    painter.rect_filled(rect, 0.0, Color32::from_rgba_unmultiplied(214, 176, 110, 70));
+    painter.rect_filled(
+        rect,
+        0.0,
+        Color32::from_rgba_unmultiplied(214, 176, 110, 70),
+    );
     painter.rect_filled(
         egui::Rect::from_min_size(Pos2::new(origin.x - 8.0, y0), Vec2::new(5.0, h)),
         0.0,
@@ -2876,11 +3052,9 @@ impl EngineerCraft {
 
 fn medal_chip(ui: &mut Ui, lang: CodeLang, n: usize, on: bool, ui_lang: Lang) -> egui::Response {
     let label = format!("{} {n}", lang.label());
-    let galley = ui.painter().layout_no_wrap(
-        label.clone(),
-        FontId::monospace(10.0),
-        pal().text,
-    );
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.clone(), FontId::monospace(10.0), pal().text);
     let w = 18.0 + galley.size().x + 8.0;
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 16.0), Sense::click());
     if resp.hovered() {
@@ -2903,11 +3077,7 @@ fn medal_chip(ui: &mut Ui, lang: CodeLang, n: usize, on: bool, ui_lang: Lang) ->
 }
 
 fn paint_medal(ui: &Ui, c: Pos2, on: bool) {
-    let gold = if on {
-        pal().warn
-    } else {
-        pal().accent
-    };
+    let gold = if on { pal().warn } else { pal().accent };
     let p = ui.painter();
     p.circle_filled(c, 6.2, gold);
     p.circle_stroke(c, 6.2, Stroke::new(1.1_f32, pal().text));
@@ -2955,7 +3125,11 @@ fn theme_icon_button(ui: &mut Ui, dark: bool) -> egui::Response {
         }
     } else {
         painter.circle_filled(c + Vec2::new(-1.5, 0.0), 7.5, col);
-        let cut = if resp.hovered() { pal().accent_dim } else { pal().bg };
+        let cut = if resp.hovered() {
+            pal().accent_dim
+        } else {
+            pal().bg
+        };
         painter.circle_filled(c + Vec2::new(3.2, -2.0), 6.2, cut);
     }
     resp
@@ -2967,7 +3141,11 @@ fn paint_grid(ui: &Ui) {
     let mut x = rect.left();
     let mut n = 0;
     while x <= rect.right() {
-        let color = if n % 5 == 0 { pal().grid_strong } else { pal().grid };
+        let color = if n % 5 == 0 {
+            pal().grid_strong
+        } else {
+            pal().grid
+        };
         painter.vline(x, rect.y_range(), hair(color));
         x += 24.0;
         n += 1;
@@ -2975,7 +3153,11 @@ fn paint_grid(ui: &Ui) {
     let mut y = rect.top();
     n = 0;
     while y <= rect.bottom() {
-        let color = if n % 5 == 0 { pal().grid_strong } else { pal().grid };
+        let color = if n % 5 == 0 {
+            pal().grid_strong
+        } else {
+            pal().grid
+        };
         painter.hline(rect.x_range(), y, hair(color));
         y += 24.0;
         n += 1;

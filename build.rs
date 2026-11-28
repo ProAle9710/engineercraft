@@ -4,7 +4,10 @@ fn main() {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("assets/icon.ico");
         res.set("ProductName", "EngineerCraft");
-        res.set("FileDescription", "EngineerCraft — Entrenador de programación");
+        res.set(
+            "FileDescription",
+            "EngineerCraft — Entrenador de programación",
+        );
         res.set("CompanyName", "Alejandro Infante");
         res.set("LegalCopyright", "Copyright © 2026 Alejandro Infante");
         res.set("OriginalFilename", "engineercraft.exe");

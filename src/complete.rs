@@ -56,15 +56,11 @@ fn suggest(
                 continue;
             }
             let l = name.to_ascii_lowercase();
-            let ok = forced && p.is_empty()
-                || l.starts_with(&p)
-                || (!p.is_empty() && l.contains(&p));
+            let ok =
+                forced && p.is_empty() || l.starts_with(&p) || (!p.is_empty() && l.contains(&p));
             if ok && seen.insert(name.clone()) {
                 let rank = if l.starts_with(&p) { 0 } else { 1 };
-                hits.push((
-                    rank,
-                    item(&name, &name, &kind, var_doc(lang, &name, &kind)),
-                ));
+                hits.push((rank, item(&name, &name, &kind, var_doc(lang, &name, &kind))));
             }
         }
     }
@@ -119,10 +115,7 @@ fn suggest(
     hits.into_iter().map(|(_, c)| c).take(14).collect()
 }
 
-pub fn declared_names_lang(
-    code: &str,
-    lang: crate::codelang::CodeLang,
-) -> Vec<(String, String)> {
+pub fn declared_names_lang(code: &str, lang: crate::codelang::CodeLang) -> Vec<(String, String)> {
     match lang {
         crate::codelang::CodeLang::Python => declared_python(code),
         crate::codelang::CodeLang::CSharp => declared_typed(
@@ -209,11 +202,7 @@ pub fn current_prefix(
     }
 }
 
-fn recv_type_at(
-    code: &str,
-    dot_at: usize,
-    code_lang: crate::codelang::CodeLang,
-) -> Option<String> {
+fn recv_type_at(code: &str, dot_at: usize, code_lang: crate::codelang::CodeLang) -> Option<String> {
     let before = &code[..dot_at];
     let ident_start = before
         .char_indices()
@@ -513,14 +502,32 @@ fn m(
         owner: Some(owner),
         global: matches!(
             label,
-            "equals" | "charAt" | "length()" | "length" | "parseInt" | "parseDouble"
-                | "Length" | "Substring" | "Contains" | "ToUpper" | "Parse"
-                | "upper" | "lower" | "find" | "replace" | "split"
+            "equals"
+                | "charAt"
+                | "length()"
+                | "length"
+                | "parseInt"
+                | "parseDouble"
+                | "Length"
+                | "Substring"
+                | "Contains"
+                | "ToUpper"
+                | "Parse"
+                | "upper"
+                | "lower"
+                | "find"
+                | "replace"
+                | "split"
         ),
     }
 }
 
-fn kw(label: &'static str, detail: &'static str, doc_es: &'static str, doc_en: &'static str) -> Api {
+fn kw(
+    label: &'static str,
+    detail: &'static str,
+    doc_es: &'static str,
+    doc_en: &'static str,
+) -> Api {
     Api {
         label,
         insert: label,

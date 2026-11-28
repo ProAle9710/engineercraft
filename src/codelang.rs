@@ -54,9 +54,7 @@ impl CodeLang {
             (Self::CSharp, crate::i18n::Lang::Es) => {
                 "Escribe debajo del TODO, indentado dentro de Main."
             }
-            (Self::CSharp, crate::i18n::Lang::En) => {
-                "Write below the TODO, indented inside Main."
-            }
+            (Self::CSharp, crate::i18n::Lang::En) => "Write below the TODO, indented inside Main.",
             (_, crate::i18n::Lang::Es) => "Escribe debajo del TODO, indentado dentro de main.",
             (_, crate::i18n::Lang::En) => "Write below the TODO, indented inside main.",
         }

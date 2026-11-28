@@ -99,7 +99,7 @@ pub fn on_arrive(
 
     let col = cursor.saturating_sub(line_start);
     let lead = leading_ws(line);
-        if !is_comment(trimmed, code_lang) && col < lead {
+    if !is_comment(trimmed, code_lang) && col < lead {
         return Guide {
             hint: hint_at(code, cursor, lang, code_lang),
             code: code.to_string(),
@@ -138,8 +138,7 @@ pub fn after_edit(
             restored.push_str(&comment);
             restored.push_str(&code[line_start + line.len()..]);
             let target = write_cursor_after_comment_block(&restored, line_start);
-            let (mut restored, mut cur) =
-                ensure_indent_at(&restored, target, &indent, code_lang);
+            let (mut restored, mut cur) = ensure_indent_at(&restored, target, &indent, code_lang);
             if !typed.is_empty() {
                 restored.insert_str(cur, &typed);
                 cur += typed.len();
@@ -169,7 +168,9 @@ struct Slot {
 }
 
 fn guess_lang(code: &str) -> crate::codelang::CodeLang {
-    if code.lines().any(|l| l.trim_start().starts_with("# TODO") || l.trim_start() == "#")
+    if code
+        .lines()
+        .any(|l| l.trim_start().starts_with("# TODO") || l.trim_start() == "#")
         && !code.contains("public class")
         && !code.contains("static void Main")
     {

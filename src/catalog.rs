@@ -32,8 +32,7 @@ pub fn load_for_language(language: Lang) -> Result<Vec<Exercise>, String> {
         .collect();
     dirs.sort();
 
-    let println_re =
-        Regex::new(r#"System\.out\.println\(\s*"([^"]+)"#).expect("regex println");
+    let println_re = Regex::new(r#"System\.out\.println\(\s*"([^"]+)"#).expect("regex println");
 
     for dir in dirs {
         let name = dir.file_name().and_then(|s| s.to_str()).unwrap_or("");
@@ -61,15 +60,14 @@ pub fn load_for_language(language: Lang) -> Result<Vec<Exercise>, String> {
         } else {
             dir.join("Starter.java")
         };
-        let mut starter = fs::read_to_string(&starter_path).map_err(|e| {
-            format!("No pude leer {}: {e}", starter_path.display())
-        })?;
+        let mut starter = fs::read_to_string(&starter_path)
+            .map_err(|e| format!("No pude leer {}: {e}", starter_path.display()))?;
         if language == Lang::Es && !has_localized_starter {
             starter = crate::i18n::translate_comments(&starter, Lang::Es);
         }
 
-        let brief_en_raw = read_first_existing(&dir, &["TASK.md"])
-            .unwrap_or_else(|| "_No instructions._".into());
+        let brief_en_raw =
+            read_first_existing(&dir, &["TASK.md"]).unwrap_or_else(|| "_No instructions._".into());
         let brief_es_raw = read_first_existing(&dir, &["TASK-es.md", "TASK.es.md"])
             .unwrap_or_else(|| brief_en_raw.clone());
         let title_en = first_heading(&brief_en_raw)
@@ -87,7 +85,9 @@ pub fn load_for_language(language: Lang) -> Result<Vec<Exercise>, String> {
             .filter(|s| !s.contains("TODO"))
             .collect();
 
+        let id = format!("{number:02}");
         let level = match number {
+            _ if id == EXAM_ID => EXAM_LEVEL,
             1..=15 => 1,
             16..=31 => 2,
             _ => 3,
@@ -97,7 +97,7 @@ pub fn load_for_language(language: Lang) -> Result<Vec<Exercise>, String> {
         let prefix_newlines = prefix.matches('\n').count();
 
         out.push(Exercise {
-            id: format!("{number:02}"),
+            id,
             number,
             title_es,
             title_en,
@@ -121,6 +121,9 @@ pub fn load_for_language(language: Lang) -> Result<Vec<Exercise>, String> {
 }
 
 pub const FREE_ID: &str = "free";
+/// Id del ejercicio de examen final y su nivel.
+pub const EXAM_ID: &str = "47";
+pub const EXAM_LEVEL: u8 = 9;
 
 pub fn free_exercise() -> Exercise {
     let body = "public class Starter {\n    public static void main(String[] args) {\n        \n    }\n}\n".to_string();
@@ -179,10 +182,7 @@ fn clean_title(title: String) -> String {
 }
 
 pub fn split_template(src: &str) -> (String, String, String) {
-    let Some(main_at) = src
-        .find("void main")
-        .or_else(|| src.find("void Main"))
-    else {
+    let Some(main_at) = src.find("void main").or_else(|| src.find("void Main")) else {
         return (String::new(), src.to_string(), String::new());
     };
     let Some(rel) = src[main_at..].find('{') else {
@@ -313,6 +313,10 @@ pub fn draft_of<'a>(
 }
 
 impl Exercise {
+    pub fn is_exam(&self) -> bool {
+        self.id == EXAM_ID
+    }
+
     pub fn is_free(&self) -> bool {
         self.id == FREE_ID
     }
@@ -339,6 +343,8 @@ impl Exercise {
             (1, Lang::En) => "Variables and logic",
             (2, Lang::Es) => "Métodos y arreglos",
             (2, Lang::En) => "Methods and arrays",
+            (9, Lang::Es) => "Examen final",
+            (9, Lang::En) => "Final exam",
             (_, Lang::Es) => "Combinar",
             (_, Lang::En) => "Combine",
         }

@@ -40,12 +40,16 @@ fn free_for(lang: CodeLang) -> Exercise {
         CodeLang::Java => {}
         CodeLang::CSharp => {
             ex.body = "using System;\n\nclass Starter {\n    static void Main(string[] args) {\n        \n    }\n}\n".into();
-            ex.brief_es = "# Práctica libre\n\nEscribe C# completo (`Main`). CORRER muestra la consola real.".into();
-            ex.brief_en = "# Free practice\n\nWrite full C# (`Main`). RUN shows the real console.".into();
+            ex.brief_es =
+                "# Práctica libre\n\nEscribe C# completo (`Main`). CORRER muestra la consola real."
+                    .into();
+            ex.brief_en =
+                "# Free practice\n\nWrite full C# (`Main`). RUN shows the real console.".into();
         }
         CodeLang::Python => {
             ex.body = "# práctica libre\n\n".into();
-            ex.brief_es = "# Práctica libre\n\nEscribe Python. CORRER muestra la consola real.".into();
+            ex.brief_es =
+                "# Práctica libre\n\nEscribe Python. CORRER muestra la consola real.".into();
             ex.brief_en = "# Free practice\n\nWrite Python. RUN shows the real console.".into();
         }
     }
@@ -87,7 +91,8 @@ fn py_prefix(java_prefix: &str) -> String {
 
 fn to_cs(src: &str) -> String {
     map_code_lines(src, |l| {
-        let s = l.replace("System.out.println", "Console.WriteLine")
+        let s = l
+            .replace("System.out.println", "Console.WriteLine")
             .replace("System.out.print", "Console.Write")
             .replace("boolean ", "bool ")
             .replace("String ", "string ")
@@ -152,11 +157,7 @@ fn to_py(src: &str) -> String {
         l = l.replace("System.out.print", "print");
         l = l.replace("//", "#");
         if let Some(rest) = print_args(&l) {
-            l = format!(
-                "{}print({})",
-                indent_of(&l),
-                rest.replace(" + ", ", ")
-            );
+            l = format!("{}print({})", indent_of(&l), rest.replace(" + ", ", "));
         }
         l = regex_decl(&l);
         l = l.replace("int[] ", "");
@@ -192,7 +193,9 @@ fn print_args(line: &str) -> Option<String> {
 }
 
 fn indent_of(line: &str) -> String {
-    line.chars().take_while(|c| *c == ' ' || *c == '\t').collect()
+    line.chars()
+        .take_while(|c| *c == ' ' || *c == '\t')
+        .collect()
 }
 
 fn trailing_ws(line: &str) -> String {
@@ -206,7 +209,11 @@ fn regex_decl(line: &str) -> String {
     let trim = line.trim_start();
     for k in kinds {
         if let Some(rest) = trim.strip_prefix(k) {
-            if rest.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_') {
+            if rest
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+            {
                 return format!("{}{rest}", indent_of(line));
             }
         }
@@ -241,10 +248,9 @@ fn rewrite_guide(text: &str, lang: CodeLang) -> String {
 }
 
 fn strip_java_type(text: &str) -> String {
-    let re = regex::Regex::new(
-        r"\b(String|string|int|boolean|bool|double|char|long|float)\s+(\w+)\s*=",
-    )
-    .expect("decl");
+    let re =
+        regex::Regex::new(r"\b(String|string|int|boolean|bool|double|char|long|float)\s+(\w+)\s*=")
+            .expect("decl");
     re.replace_all(text, "$2 =").into_owned()
 }
 
@@ -268,9 +274,18 @@ fn rewrite_py(text: &str) -> String {
     s = s.replace("correct Java syntax", "correct Python syntax");
     s = s.replace("Correct syntax:", "Correct syntax:");
     s = s.replace("Sintaxis correcta:", "Sintaxis correcta:");
-    s = s.replace("En Java debes escribir el tipo `String` antes del nombre:", "En Python no se declara el tipo:");
-    s = s.replace("In Java you must write the type `String` before the name:", "In Python you do not write a type:");
-    s = s.replace("Un String es texto. En Java", "Un string es texto. En Python");
+    s = s.replace(
+        "En Java debes escribir el tipo `String` antes del nombre:",
+        "En Python no se declara el tipo:",
+    );
+    s = s.replace(
+        "In Java you must write the type `String` before the name:",
+        "In Python you do not write a type:",
+    );
+    s = s.replace(
+        "Un String es texto. En Java",
+        "Un string es texto. En Python",
+    );
     s = s.replace("A String is text. In Java", "A string is text. In Python");
     s = s.replace("de Java", "de Python");
     s = s.replace(" of Java", " of Python");
@@ -308,8 +323,14 @@ fn rewrite_cs(text: &str) -> String {
     s = s.replace("inside main", "inside Main");
     s = s.replace("sintaxis correcta de Java", "sintaxis correcta de C#");
     s = s.replace("correct Java syntax", "correct C# syntax");
-    s = s.replace("En Java debes escribir el tipo `String`", "En C# escribes el tipo `string`");
-    s = s.replace("In Java you must write the type `String`", "In C# you write the type `string`");
+    s = s.replace(
+        "En Java debes escribir el tipo `String`",
+        "En C# escribes el tipo `string`",
+    );
+    s = s.replace(
+        "In Java you must write the type `String`",
+        "In C# you write the type `string`",
+    );
     s = s.replace("Un String es texto. En Java", "Un string es texto. En C#");
     s = s.replace("de Java", "de C#");
     s = s.replace(" of Java", " of C#");
@@ -443,7 +464,9 @@ fn cs_line_to_java(line: &str, decls: &HashMap<String, String>) -> String {
         .replace_all(&l, "")
         .into_owned();
     l = re(r"\bsealed\b").replace_all(&l, "final").into_owned();
-    l = re(r"\b(readonly|const)\b").replace_all(&l, "final").into_owned();
+    l = re(r"\b(readonly|const)\b")
+        .replace_all(&l, "final")
+        .into_owned();
     l = re(r"\b(\d+(?:\.\d+)?)[mM]\b")
         .replace_all(&l, "$1")
         .into_owned();

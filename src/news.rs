@@ -9,6 +9,19 @@ pub struct Release {
 /// Añade un bloque arriba al publicar (versión = CARGO_PKG_VERSION).
 pub const RELEASES: &[Release] = &[
     Release {
+        version: "0.2.6",
+        es: &[
+            "Examen final (tarea 47): en su propia sección, con modo examen que oculta ejercicios y autocompletado.",
+            "Datos fijos + bloque de EVALUACIÓN que califica cada inciso y da NOTA=x/7 con APROBADO/REPROBADO.",
+            "El examen nunca se restaura al abrir la app: hay que confirmar para iniciarlo.",
+        ],
+        en: &[
+            "Final exam (task 47): its own section, with exam mode that hides exercises and autocomplete.",
+            "Fixed data + EVALUATION block that grades each item and shows NOTA=x/7 with pass/fail.",
+            "The exam never restores on startup: you must confirm to begin it.",
+        ],
+    },
+    Release {
         version: "0.2.5",
         es: &[
             "Paso a paso con depurador real (JDI): los arreglos muestran sus valores en una línea, como [1, 4, 5].",

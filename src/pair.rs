@@ -33,7 +33,10 @@ pub fn autoclose(code: &str, cursor: usize, lang: CodeLang) -> Option<(String, u
         out.push_str(&code[..cursor]);
         out.push(ch);
         if uses_semicolon(lang)
-            && needs_semicolon(&code[..cursor.saturating_sub(ch.len_utf8())], &code[cursor..])
+            && needs_semicolon(
+                &code[..cursor.saturating_sub(ch.len_utf8())],
+                &code[cursor..],
+            )
         {
             out.push(';');
         }
@@ -52,8 +55,7 @@ pub fn autoclose(code: &str, cursor: usize, lang: CodeLang) -> Option<(String, u
         return Some((out, cursor));
     }
 
-    if ch == '{' && uses_braces(lang) && is_block_header(&code[..cursor.saturating_sub(1)], lang)
-    {
+    if ch == '{' && uses_braces(lang) && is_block_header(&code[..cursor.saturating_sub(1)], lang) {
         let indent = current_indent(code, cursor.saturating_sub(1));
         let inner = format!("{indent}        ");
         let mut out = String::new();
@@ -150,16 +152,18 @@ fn is_block_header(before: &str, lang: CodeLang) -> bool {
     let line = before.rsplit('\n').next().unwrap_or(before).trim_end();
     let core = line.trim_end_matches('{').trim_end();
     let kw = match lang {
-        CodeLang::CSharp => core.starts_with("if")
-            || core.starts_with("for")
-            || core.starts_with("while")
-            || core.starts_with("else")
-            || core.starts_with("do")
-            || core.starts_with("switch")
-            || core.starts_with("foreach")
-            || core.starts_with("using")
-            || core.starts_with("try")
-            || core.starts_with("catch"),
+        CodeLang::CSharp => {
+            core.starts_with("if")
+                || core.starts_with("for")
+                || core.starts_with("while")
+                || core.starts_with("else")
+                || core.starts_with("do")
+                || core.starts_with("switch")
+                || core.starts_with("foreach")
+                || core.starts_with("using")
+                || core.starts_with("try")
+                || core.starts_with("catch")
+        }
         _ => {
             core.starts_with("if")
                 || core.starts_with("for")

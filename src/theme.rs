@@ -161,7 +161,12 @@ impl Palette {
 
 fn lerp_c(a: Color32, b: Color32, t: f32) -> Color32 {
     let n = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
-    Color32::from_rgba_unmultiplied(n(a.r(), b.r()), n(a.g(), b.g()), n(a.b(), b.b()), n(a.a(), b.a()))
+    Color32::from_rgba_unmultiplied(
+        n(a.r(), b.r()),
+        n(a.g(), b.g()),
+        n(a.b(), b.b()),
+        n(a.a(), b.a()),
+    )
 }
 
 thread_local! {
@@ -204,10 +209,9 @@ pub fn install_fonts(ctx: &egui::Context) {
     ];
 
     if let Some(bytes) = read_first(&mono_paths) {
-        fonts.font_data.insert(
-            "craft_mono".into(),
-            Arc::new(FontData::from_owned(bytes)),
-        );
+        fonts
+            .font_data
+            .insert("craft_mono".into(), Arc::new(FontData::from_owned(bytes)));
         if let Some(fam) = fonts.families.get_mut(&FontFamily::Monospace) {
             fam.insert(0, "craft_mono".into());
         }
@@ -217,10 +221,9 @@ pub fn install_fonts(ctx: &egui::Context) {
     }
 
     if let Some(bytes) = read_first(&ui_paths) {
-        fonts.font_data.insert(
-            "craft_ui".into(),
-            Arc::new(FontData::from_owned(bytes)),
-        );
+        fonts
+            .font_data
+            .insert("craft_ui".into(), Arc::new(FontData::from_owned(bytes)));
         if let Some(fam) = fonts.families.get_mut(&FontFamily::Proportional) {
             fam.insert(0, "craft_ui".into());
         }
@@ -233,7 +236,11 @@ pub fn install_fonts(ctx: &egui::Context) {
         );
         fonts.families.insert(
             FontFamily::Name("craft_display".into()),
-            vec!["craft_display".into(), "craft_ui".into(), "craft_mono".into()],
+            vec![
+                "craft_display".into(),
+                "craft_ui".into(),
+                "craft_mono".into(),
+            ],
         );
     }
 
@@ -264,10 +271,17 @@ pub fn apply(ctx: &egui::Context, p: Palette) {
 
     let mono = FontId::new(13.0, FontFamily::Monospace);
     let ui = FontId::new(13.5, FontFamily::Proportional);
-    style.text_styles.insert(TextStyle::Small, FontId::new(11.0, FontFamily::Monospace));
+    style
+        .text_styles
+        .insert(TextStyle::Small, FontId::new(11.0, FontFamily::Monospace));
     style.text_styles.insert(TextStyle::Body, ui.clone());
-    style.text_styles.insert(TextStyle::Button, FontId::new(12.5, FontFamily::Monospace));
-    style.text_styles.insert(TextStyle::Heading, FontId::new(18.0, FontFamily::Proportional));
+    style
+        .text_styles
+        .insert(TextStyle::Button, FontId::new(12.5, FontFamily::Monospace));
+    style.text_styles.insert(
+        TextStyle::Heading,
+        FontId::new(18.0, FontFamily::Proportional),
+    );
     style.text_styles.insert(TextStyle::Monospace, mono);
 
     ctx.set_style(style);

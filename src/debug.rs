@@ -42,9 +42,7 @@ pub fn start(
                 let src = crate::transpile::cs_to_java(&source);
                 session(&src, prefix_newlines, &cmd_rx, &ev_tx)
             }
-            crate::codelang::CodeLang::Java => {
-                session(&source, prefix_newlines, &cmd_rx, &ev_tx)
-            }
+            crate::codelang::CodeLang::Java => session(&source, prefix_newlines, &cmd_rx, &ev_tx),
         };
         if let Err(message) = result {
             let _ = ev_tx.send(Event::Failed { message });
@@ -186,7 +184,9 @@ fn spawn_bridge(dir: &PathBuf, port: u16) -> Result<Bridge, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     hide_window(&mut cmd);
-    let mut child = cmd.spawn().map_err(|e| format!("No pude abrir el bridge JDI: {e}"))?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("No pude abrir el bridge JDI: {e}"))?;
     let stdin = child.stdin.take().ok_or("bridge sin stdin")?;
     let (tx, rx) = mpsc::channel();
     if let Some(out) = child.stdout.take() {
@@ -222,7 +222,10 @@ fn read_block(rx: &Receiver<String>, timeout: Duration) -> Result<Vec<String>, S
         match rx.recv_timeout(Duration::from_millis(80)) {
             Ok(chunk) => {
                 acc.push_str(&chunk);
-                if acc.lines().any(|l| l == "END" || l == "EXITED" || l.starts_with("ERR ")) {
+                if acc
+                    .lines()
+                    .any(|l| l == "END" || l == "EXITED" || l.starts_with("ERR "))
+                {
                     return Ok(acc.lines().map(|l| l.to_string()).collect());
                 }
             }
@@ -309,14 +312,16 @@ fn spawn_debuggee(dir: &PathBuf) -> Result<Debuggee, String> {
     let mut cmd = Command::new("java");
     runner::harden(&mut cmd, dir);
     cmd.args([
-            "-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:0",
-            "-Dfile.encoding=UTF-8",
-            "Starter",
-        ])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        "-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:0",
+        "-Dfile.encoding=UTF-8",
+        "Starter",
+    ])
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped());
     hide_window(&mut cmd);
-    let mut child = cmd.spawn().map_err(|e| format!("No pude lanzar java: {e}"))?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("No pude lanzar java: {e}"))?;
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
     let (port_tx, port_rx) = mpsc::channel();
@@ -407,7 +412,10 @@ fn hide_window(cmd: &mut Command) {
 // ---------- Python (bdb) ----------
 
 enum PyEvt {
-    Pause { full: usize, locals: Vec<(String, String)> },
+    Pause {
+        full: usize,
+        locals: Vec<(String, String)>,
+    },
     Ended,
 }
 
@@ -437,7 +445,9 @@ fn session_python(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     hide_window(&mut cmd);
-    let mut child = cmd.spawn().map_err(|e| format!("No pude lanzar python: {e}"))?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("No pude lanzar python: {e}"))?;
     let mut stdin = child.stdin.take().ok_or("python sin stdin")?;
     let (proto_tx, proto_rx) = mpsc::channel();
     let (prog_tx, prog_rx) = mpsc::channel();
@@ -639,8 +649,16 @@ public class Starter {
 "#;
         let (cmd_tx, cmd_rx) = mpsc::channel();
         let (ev_tx, ev_rx) = mpsc::channel();
-        start(src.into(), 3, crate::codelang::CodeLang::Java, cmd_rx, ev_tx);
-        let ev = ev_rx.recv_timeout(Duration::from_secs(15)).expect("no debug event");
+        start(
+            src.into(),
+            3,
+            crate::codelang::CodeLang::Java,
+            cmd_rx,
+            ev_tx,
+        );
+        let ev = ev_rx
+            .recv_timeout(Duration::from_secs(15))
+            .expect("no debug event");
         match ev {
             Event::Paused { line, .. } => {
                 assert!(line >= 1, "line={line}");
@@ -673,7 +691,9 @@ class Starter {
             cmd_rx,
             ev_tx,
         );
-        let ev = ev_rx.recv_timeout(Duration::from_secs(15)).expect("no debug event");
+        let ev = ev_rx
+            .recv_timeout(Duration::from_secs(15))
+            .expect("no debug event");
         match ev {
             Event::Paused { line, .. } => {
                 assert!(line >= 1, "line={line}");
@@ -699,7 +719,9 @@ class Starter {
             cmd_rx,
             ev_tx,
         );
-        let ev = ev_rx.recv_timeout(Duration::from_secs(15)).expect("no debug event");
+        let ev = ev_rx
+            .recv_timeout(Duration::from_secs(15))
+            .expect("no debug event");
         match ev {
             Event::Paused { line, locals, .. } => {
                 assert_eq!(line, 1, "line={line}");
@@ -726,11 +748,19 @@ public class Starter {
 "#;
         let (cmd_tx, cmd_rx) = mpsc::channel();
         let (ev_tx, ev_rx) = mpsc::channel();
-        start(src.into(), 2, crate::codelang::CodeLang::Java, cmd_rx, ev_tx);
+        start(
+            src.into(),
+            2,
+            crate::codelang::CodeLang::Java,
+            cmd_rx,
+            ev_tx,
+        );
         let mut pauses = 0usize;
         let mut saw_array = false;
         for _ in 0..12 {
-            let ev = ev_rx.recv_timeout(Duration::from_secs(25)).expect("no debug event");
+            let ev = ev_rx
+                .recv_timeout(Duration::from_secs(25))
+                .expect("no debug event");
             match ev {
                 Event::Paused { locals, .. } => {
                     pauses += 1;

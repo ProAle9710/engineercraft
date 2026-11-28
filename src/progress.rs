@@ -88,10 +88,7 @@ impl Progress {
                 if id != "free" {
                     ids.insert(id.to_string());
                 }
-            } else if lang == crate::codelang::CodeLang::Java
-                && !k.contains(':')
-                && k != "free"
-            {
+            } else if lang == crate::codelang::CodeLang::Java && !k.contains(':') && k != "free" {
                 ids.insert(k.clone());
             }
         }
@@ -120,7 +117,7 @@ fn file_path() -> PathBuf {
     dest
 }
 
-fn lock_private(path: &Path) {
+pub(crate) fn lock_private(path: &Path) {
     #[cfg(windows)]
     {
         let Some(s) = path.to_str() else {
@@ -138,9 +135,7 @@ fn lock_private(path: &Path) {
             cmd.creation_flags(0x0800_0000);
         }
         let grant = format!("{user}:(F)");
-        let _ = cmd
-            .args([s, "/inheritance:r", "/grant:r", &grant])
-            .output();
+        let _ = cmd.args([s, "/inheritance:r", "/grant:r", &grant]).output();
     }
     #[cfg(unix)]
     {

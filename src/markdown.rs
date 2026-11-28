@@ -40,8 +40,7 @@ pub fn show(ui: &mut egui::Ui, md: &str) {
                     .color(p.accent),
             );
             let rect = ui.available_rect_before_wrap();
-            ui.painter()
-                .hline(rect.x_range(), rect.top(), hair(p.line));
+            ui.painter().hline(rect.x_range(), rect.top(), hair(p.line));
             ui.add_space(6.0);
             continue;
         }
@@ -60,7 +59,11 @@ pub fn show(ui: &mut egui::Ui, md: &str) {
             });
             continue;
         }
-        if line.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false)
+        if line
+            .chars()
+            .next()
+            .map(|c| c.is_ascii_digit())
+            .unwrap_or(false)
             && line.contains(". ")
         {
             if let Some((n, rest)) = line.split_once(". ") {
@@ -135,9 +138,10 @@ fn inline(ui: &mut egui::Ui, text: &str) {
                     continue;
                 }
             }
-            let next = rest.find('`').unwrap_or(rest.len()).min(
-                rest.find("**").unwrap_or(rest.len()),
-            );
+            let next = rest
+                .find('`')
+                .unwrap_or(rest.len())
+                .min(rest.find("**").unwrap_or(rest.len()));
             if next == 0 {
                 ui.label(RichText::new(&rest[..1]).color(p.text));
                 rest = &rest[1..];

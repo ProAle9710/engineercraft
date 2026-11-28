@@ -43,8 +43,14 @@ pub fn tr(lang: Lang, es: &'static str, en: &'static str) -> &'static str {
 }
 
 const COMMENT_PAIRS: &[(&str, &str)] = &[
-    ("Create a String variable called", "Crea una variable String llamada"),
-    ("Create a string variable called", "Crea una variable string llamada"),
+    (
+        "Create a String variable called",
+        "Crea una variable String llamada",
+    ),
+    (
+        "Create a string variable called",
+        "Crea una variable string llamada",
+    ),
     ("Create a String variable", "Crea una variable String"),
     ("Create a string variable", "Crea una variable string"),
     ("Create String[]", "Crea String[]"),
@@ -52,12 +58,27 @@ const COMMENT_PAIRS: &[(&str, &str)] = &[
     ("Create boolean", "Crea boolean"),
     ("Create String", "Crea String"),
     ("Create int", "Crea int"),
-    ("Do not change the lines below", "No cambies las líneas de abajo"),
+    (
+        "Do not change the lines below",
+        "No cambies las líneas de abajo",
+    ),
     ("Do not change", "No cambies"),
-    ("Do not only copy the examples", "No copies solo los ejemplos"),
-    ("READ the EXAMPLE blocks first. They already run.", "LEE primero los bloques EJEMPLO. Ya se ejecutan."),
-    ("Then complete YOUR TURN (TODO).", "Luego completa TU TURNO (TODO)."),
-    ("YOUR TURN — write YOUR loops", "TU TURNO — escribe TUS ciclos"),
+    (
+        "Do not only copy the examples",
+        "No copies solo los ejemplos",
+    ),
+    (
+        "READ the EXAMPLE blocks first. They already run.",
+        "LEE primero los bloques EJEMPLO. Ya se ejecutan.",
+    ),
+    (
+        "Then complete YOUR TURN (TODO).",
+        "Luego completa TU TURNO (TODO).",
+    ),
+    (
+        "YOUR TURN — write YOUR loops",
+        "TU TURNO — escribe TUS ciclos",
+    ),
     ("YOUR TURN", "TU TURNO"),
     ("Look at EXAMPLE", "Mira el EJEMPLO"),
     ("Look at", "Mira"),
@@ -65,12 +86,27 @@ const COMMENT_PAIRS: &[(&str, &str)] = &[
     ("with a for loop", "con un ciclo for"),
     ("with a while loop", "con un ciclo while"),
     ("Print each", "Imprime cada"),
-    ("Write your code ONLY in the TODO sections.", "Escribe tu código SOLO en las secciones TODO."),
+    (
+        "Write your code ONLY in the TODO sections.",
+        "Escribe tu código SOLO en las secciones TODO.",
+    ),
     ("Correct syntax:", "Sintaxis correcta:"),
-    ("Three parts: start ; condition ; step", "Tres partes: inicio ; condición ; paso"),
-    ("Either loop can do any job", "Cualquier ciclo puede hacer el trabajo"),
-    ("typical when you know how many times", "típico cuando sabes cuántas veces"),
-    ("typical until a condition changes", "típico hasta que cambia una condición"),
+    (
+        "Three parts: start ; condition ; step",
+        "Tres partes: inicio ; condición ; paso",
+    ),
+    (
+        "Either loop can do any job",
+        "Cualquier ciclo puede hacer el trabajo",
+    ),
+    (
+        "typical when you know how many times",
+        "típico cuando sabes cuántas veces",
+    ),
+    (
+        "typical until a condition changes",
+        "típico hasta que cambia una condición",
+    ),
     ("Example:", "Ejemplo:"),
     ("EXAMPLE", "EJEMPLO"),
     ("Use new variable names", "Usa nombres de variable nuevos"),

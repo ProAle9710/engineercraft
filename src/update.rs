@@ -3,6 +3,15 @@ use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::PathBuf;
 
+/// Tamaño máximo aceptado para el MSI descargado.
+const MAX_MSI_BYTES: u64 = 200 * 1024 * 1024;
+
+/// Huella SHA-1 (hex, sin separadores, mayúsculas) del certificado Authenticode
+/// con el que se firma el MSI.
+/// TODO: no hay firma de código configurada en el repo (wix/, scripts/); mientras
+/// esté vacía la comprobación falla de forma segura y el actualizador no instala.
+const PINNED_CERT_THUMBPRINT: &str = "";
+
 pub const REPO_URL: &str = "https://github.com/ProAle9710/engineercraft";
 const API_LATEST: &[&str] = &[
     "https://api.github.com/repos/ProAle9710/engineercraft/releases/latest",
@@ -129,9 +138,9 @@ fn sha_from_digest(d: Option<&str>) -> Option<String> {
 }
 
 fn pick_msi(assets: &[GhAsset]) -> Option<&GhAsset> {
-    assets.iter().find(|a| {
-        allowed_msi_name(&a.name) && allowed_msi_url(&a.browser_download_url)
-    })
+    assets
+        .iter()
+        .find(|a| allowed_msi_name(&a.name) && allowed_msi_url(&a.browser_download_url))
 }
 
 fn newer(remote: &str, local: &str) -> bool {
@@ -146,12 +155,17 @@ fn parse(v: &str) -> (u32, u32, u32) {
 
 pub fn apply(pending: &Pending) -> Event {
     match &pending.msi_url {
-        Some(url) => match download_and_install(url, &pending.version, pending.msi_sha256.as_deref()) {
-            Ok(()) => Event::Installing,
-            Err(e) => Event::Failed(e),
-        },
+        Some(url) => {
+            match download_and_install(url, &pending.version, pending.msi_sha256.as_deref()) {
+                Ok(()) => Event::Installing,
+                Err(e) => Event::Failed(e),
+            }
+        }
         None => {
-            if pending.page_url.starts_with("https://github.com/ProAle9710/") {
+            if pending
+                .page_url
+                .starts_with("https://github.com/ProAle9710/")
+            {
                 let _ = webbrowser::open(&pending.page_url);
             }
             Event::Done
@@ -164,14 +178,22 @@ fn download_and_install(url: &str, version: &str, expect_sha: Option<&str>) -> R
         return Err("URL de MSI no permitida".into());
     }
     let expect = expect_sha.ok_or_else(|| "el release no trae sha256".to_string())?;
-    let resp = ureq::get(url)
+    let agent = ureq::AgentBuilder::new()
+        .timeout(std::time::Duration::from_secs(120))
+        .build();
+    let resp = agent
+        .get(url)
         .set("User-Agent", &format!("EngineerCraft/{version}"))
         .call()
         .map_err(|e| e.to_string())?;
     let mut body = Vec::new();
     resp.into_reader()
+        .take(MAX_MSI_BYTES + 1)
         .read_to_end(&mut body)
         .map_err(|e| e.to_string())?;
+    if body.len() as u64 > MAX_MSI_BYTES {
+        return Err("el MSI supera el tamaño máximo permitido".into());
+    }
     const OLE: &[u8] = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1";
     if body.len() < 8 || &body[..8] != OLE {
         return Err("el archivo no es un MSI".into());
@@ -181,7 +203,21 @@ fn download_and_install(url: &str, version: &str, expect_sha: Option<&str>) -> R
         return Err("hash SHA-256 del MSI no coincide".into());
     }
     let path = msi_path(version)?;
-    std::fs::write(&path, &body).map_err(|e| e.to_string())?;
+    {
+        use std::io::Write;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .map_err(|e| e.to_string())?;
+        f.write_all(&body).map_err(|e| e.to_string())?;
+        f.flush().map_err(|e| e.to_string())?;
+    }
+    // Releer del disco y verificar de nuevo el hash antes de la firma.
+    let on_disk = std::fs::read(&path).map_err(|e| e.to_string())?;
+    if hex_sha256(&on_disk) != expect {
+        return Err("el MSI cambió en disco tras la descarga".into());
+    }
     reject_bad_authenticode(&path)?;
     launch_msi(&path)
 }
@@ -200,31 +236,57 @@ fn msi_path(version: &str) -> Result<PathBuf, String> {
     if ver.is_empty() {
         return Err("versión inválida".into());
     }
-    Ok(std::env::temp_dir().join(format!("EngineerCraft-{ver}-{}.msi", std::process::id())))
+    // Directorio propio, de nombre impredecible y accesible solo por el usuario.
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let mut seed = Sha256::new();
+    seed.update(nanos.to_le_bytes());
+    seed.update(std::process::id().to_le_bytes());
+    seed.update(format!("{:p}", &seed).as_bytes());
+    let rnd: String = seed
+        .finalize()
+        .iter()
+        .take(8)
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let dir = std::env::temp_dir().join(format!("EngineerCraft-upd-{rnd}"));
+    std::fs::create_dir(&dir).map_err(|e| e.to_string())?;
+    crate::progress::lock_private(&dir);
+    Ok(dir.join(format!("EngineerCraft-{ver}.msi")))
 }
 
 #[cfg(windows)]
 fn reject_bad_authenticode(path: &std::path::Path) -> Result<(), String> {
+    if PINNED_CERT_THUMBPRINT.is_empty() {
+        return Err(
+            "huella de certificado de firma no configurada (PINNED_CERT_THUMBPRINT)".into(),
+        );
+    }
     let Some(s) = path.to_str() else {
-        return Ok(());
+        return Err("ruta de MSI no válida".into());
     };
     let mut cmd = std::process::Command::new("powershell");
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000);
     }
+    let script = format!(
+        "$s = Get-AuthenticodeSignature -FilePath '{}';          $t = if ($s.SignerCertificate) {{ $s.SignerCertificate.Thumbprint }} else {{ '' }};          \"$($s.Status)|$t\"",
+        s.replace('\'', "''")
+    );
     let out = cmd
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            &format!("(Get-AuthenticodeSignature -FilePath '{}').Status", s.replace('\'', "''")),
-        ])
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
         .output()
         .map_err(|e| e.to_string())?;
-    let status = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    if status == "HashMismatch" || status == "UnknownError" {
-        return Err(format!("firma Authenticode inválida: {status}"));
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let (status, thumb) = text.split_once('|').unwrap_or((text.as_str(), ""));
+    if status != "Valid" {
+        return Err(format!("firma Authenticode no válida: {status}"));
+    }
+    if !thumb.eq_ignore_ascii_case(PINNED_CERT_THUMBPRINT) {
+        return Err("el certificado de firma no coincide con el esperado".into());
     }
     Ok(())
 }

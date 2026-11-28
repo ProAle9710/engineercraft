@@ -66,11 +66,22 @@ pub struct Diag {
 
 pub enum Outcome {
     NoJdk,
-    CompileError { errors: Vec<Diag> },
-    RuntimeError { line: Option<usize>, message: String, stdout: String },
+    CompileError {
+        errors: Vec<Diag>,
+    },
+    RuntimeError {
+        line: Option<usize>,
+        message: String,
+        stdout: String,
+    },
     Timeout,
-    FailedChecks { stdout: String, missing: Vec<String> },
-    Success { stdout: String },
+    FailedChecks {
+        stdout: String,
+        missing: Vec<String>,
+    },
+    Success {
+        stdout: String,
+    },
 }
 
 pub fn jdk_version() -> Option<String> {
@@ -155,11 +166,13 @@ pub enum CompileStatus {
 }
 
 pub fn compile_debug(source: &str) -> Result<TempWork, CompileStatus> {
-    let work = TempWork::create().map_err(|_| CompileStatus::Errors(vec![Diag {
-        line: 1,
-        message: "No pude crear el directorio temporal.".into(),
-        extra: String::new(),
-    }]))?;
+    let work = TempWork::create().map_err(|_| {
+        CompileStatus::Errors(vec![Diag {
+            line: 1,
+            message: "No pude crear el directorio temporal.".into(),
+            extra: String::new(),
+        }])
+    })?;
     match compile_in(&work.path, source) {
         CompileStatus::Ok => Ok(work),
         other => Err(other),
@@ -265,11 +278,7 @@ fn mistakes_py(source: &str) -> Vec<Diag> {
     out
 }
 
-pub fn evaluate(
-    source: &str,
-    needles: &[String],
-    lang: crate::codelang::CodeLang,
-) -> Outcome {
+pub fn evaluate(source: &str, needles: &[String], lang: crate::codelang::CodeLang) -> Outcome {
     match lang {
         crate::codelang::CodeLang::Java => evaluate_java(source, needles),
         crate::codelang::CodeLang::CSharp => evaluate_dotnet(source, needles),
@@ -301,7 +310,11 @@ fn evaluate_java(source: &str, needles: &[String]) -> Outcome {
         RunJava::Timeout => Outcome::Timeout,
         RunJava::Failed { stdout, stderr } => {
             let (line, message) = parse_runtime(&stderr);
-            Outcome::RuntimeError { line, message, stdout }
+            Outcome::RuntimeError {
+                line,
+                message,
+                stdout,
+            }
         }
         RunJava::Ok { stdout } => {
             let missing: Vec<String> = needles
@@ -327,58 +340,8 @@ enum RunJava {
 fn run_java(dir: &Path, timeout: Duration) -> RunJava {
     let mut cmd = command("java");
     harden(&mut cmd, dir);
-    let mut child = match cmd
-        .args(["-Dfile.encoding=UTF-8", "Starter"])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-    {
-        Ok(c) => c,
-        Err(_) => {
-            return RunJava::Failed {
-                stdout: String::new(),
-                stderr: "No pude ejecutar java.".into(),
-            };
-        }
-    };
-
-    let start = Instant::now();
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                let mut stdout = String::new();
-                let mut stderr = String::new();
-                if let Some(mut s) = child.stdout.take() {
-                    let mut buf = Vec::new();
-                    let _ = s.read_to_end(&mut buf);
-                    stdout = String::from_utf8_lossy(&buf).into_owned();
-                }
-                if let Some(mut s) = child.stderr.take() {
-                    let mut buf = Vec::new();
-                    let _ = s.read_to_end(&mut buf);
-                    stderr = String::from_utf8_lossy(&buf).into_owned();
-                }
-                if status.success() {
-                    return RunJava::Ok { stdout };
-                }
-                return RunJava::Failed { stdout, stderr };
-            }
-            Ok(None) => {
-                if start.elapsed() > timeout {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return RunJava::Timeout;
-                }
-                std::thread::sleep(Duration::from_millis(40));
-            }
-            Err(e) => {
-                return RunJava::Failed {
-                    stdout: String::new(),
-                    stderr: e.to_string(),
-                };
-            }
-        }
-    }
+    cmd.args(["-Dfile.encoding=UTF-8", "Starter"]);
+    run_cmd(cmd, timeout)
 }
 
 fn parse_javac(stderr: &str) -> Vec<Diag> {
@@ -726,7 +689,10 @@ fn parse_dotnet(stderr: &str) -> Vec<Diag> {
         if let Some(c) = re.captures(line) {
             errors.push(Diag {
                 line: c.get(1).and_then(|m| m.as_str().parse().ok()).unwrap_or(1),
-                message: c.get(2).map(|m| m.as_str().trim().to_string()).unwrap_or_default(),
+                message: c
+                    .get(2)
+                    .map(|m| m.as_str().trim().to_string())
+                    .unwrap_or_default(),
                 extra: String::new(),
             });
         }
@@ -772,6 +738,22 @@ fn parse_python(stderr: &str) -> (Option<usize>, String) {
     (line, message)
 }
 
+/// Tope de bytes capturados por pipe (stdout/stderr) del programa del alumno.
+const MAX_CAPTURE: u64 = 1024 * 1024;
+
+/// Lee un pipe en un hilo propio: evita el deadlock cuando la salida supera el
+/// buffer del pipe. Tras el tope sigue drenando (descarta) para no bloquear al hijo.
+fn spawn_reader<R: Read + Send + 'static>(pipe: Option<R>) -> thread::JoinHandle<Vec<u8>> {
+    thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut p) = pipe {
+            let _ = (&mut p).take(MAX_CAPTURE).read_to_end(&mut buf);
+            let _ = std::io::copy(&mut p, &mut std::io::sink());
+        }
+        buf
+    })
+}
+
 fn run_cmd(mut cmd: Command, timeout: Duration) -> RunJava {
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = match cmd.spawn() {
@@ -783,22 +765,17 @@ fn run_cmd(mut cmd: Command, timeout: Duration) -> RunJava {
             };
         }
     };
+    let out_h = spawn_reader(child.stdout.take());
+    let err_h = spawn_reader(child.stderr.take());
+    let collect = |h: thread::JoinHandle<Vec<u8>>| {
+        String::from_utf8_lossy(&h.join().unwrap_or_default()).into_owned()
+    };
     let start = Instant::now();
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
-                let mut stdout = String::new();
-                let mut stderr = String::new();
-                if let Some(mut s) = child.stdout.take() {
-                    let mut buf = Vec::new();
-                    let _ = s.read_to_end(&mut buf);
-                    stdout = String::from_utf8_lossy(&buf).into_owned();
-                }
-                if let Some(mut s) = child.stderr.take() {
-                    let mut buf = Vec::new();
-                    let _ = s.read_to_end(&mut buf);
-                    stderr = String::from_utf8_lossy(&buf).into_owned();
-                }
+                let stdout = collect(out_h);
+                let stderr = collect(err_h);
                 if status.success() {
                     return RunJava::Ok { stdout };
                 }
@@ -813,6 +790,7 @@ fn run_cmd(mut cmd: Command, timeout: Duration) -> RunJava {
                 std::thread::sleep(Duration::from_millis(40));
             }
             Err(e) => {
+                let _ = child.kill();
                 return RunJava::Failed {
                     stdout: String::new(),
                     stderr: e.to_string(),
@@ -846,7 +824,7 @@ struct LintDaemon {
 static LINT_DAEMON: Mutex<Option<Result<LintDaemon, String>>> = Mutex::new(None);
 
 fn lint_java_daemon(source: &str) -> Option<Vec<Diag>> {
-    let mut guard = LINT_DAEMON.lock().ok()?;
+    let mut guard = LINT_DAEMON.lock().unwrap_or_else(|e| e.into_inner());
     if guard.is_none() {
         *guard = Some(spawn_lint_daemon());
     }
@@ -948,4 +926,22 @@ fn daemon_roundtrip(d: &mut LintDaemon, source: &str) -> Option<Vec<Diag>> {
         }
     }
     Some(out)
+}
+
+#[cfg(all(test, windows))]
+mod pipe_tests {
+    use super::*;
+
+    #[test]
+    fn big_output_is_not_a_timeout() {
+        let mut cmd = Command::new("cmd");
+        cmd.args([
+            "/C",
+            "for /L %i in (1,1,6000) do @echo 0123456789012345678901234567890123456789",
+        ]);
+        match run_cmd(cmd, Duration::from_secs(20)) {
+            RunJava::Ok { stdout } => assert!(stdout.len() > 100_000),
+            _ => panic!("la salida grande no debe fallar ni dar Timeout"),
+        }
+    }
 }
