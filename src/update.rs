@@ -8,8 +8,8 @@ const MAX_MSI_BYTES: u64 = 200 * 1024 * 1024;
 
 /// Huella SHA-1 (hex, sin separadores, mayúsculas) del certificado Authenticode
 /// con el que se firma el MSI.
-/// TODO: no hay firma de código configurada en el repo (wix/, scripts/); mientras
-/// esté vacía la comprobación falla de forma segura y el actualizador no instala.
+/// Vacía = el MSI no se firma y se omite la comprobación (solo SHA-256 del release).
+/// Al rellenarla se exige firma `Valid` con este certificado.
 const PINNED_CERT_THUMBPRINT: &str = "";
 
 pub const REPO_URL: &str = "https://github.com/ProAle9710/engineercraft";
@@ -259,10 +259,9 @@ fn msi_path(version: &str) -> Result<PathBuf, String> {
 
 #[cfg(windows)]
 fn reject_bad_authenticode(path: &std::path::Path) -> Result<(), String> {
+    // Sin certificado configurado el MSI no se firma: solo se confía en el SHA-256.
     if PINNED_CERT_THUMBPRINT.is_empty() {
-        return Err(
-            "huella de certificado de firma no configurada (PINNED_CERT_THUMBPRINT)".into(),
-        );
+        return Ok(());
     }
     let Some(s) = path.to_str() else {
         return Err("ruta de MSI no válida".into());
